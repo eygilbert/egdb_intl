@@ -15,6 +15,12 @@ EGDB_DRIVER *egdb_open_wld_tun_v2(int pieces, int cache_mb, char const *director
 EGDB_DRIVER *egdb_open_dtw(int pieces, int cache_mb, char const *directory, void (*msg_fn)(char const*), EGDB_TYPE db_type);
 
 
+/* Used when the caller passes no message function. */
+static void no_msgs(char const *msg)
+{
+}
+
+
 static void parse_options(char const *options, int *pieces)
 {
 	*pieces = 0;
@@ -25,8 +31,10 @@ static void parse_options(char const *options, int *pieces)
 		char const *p = std::strstr(options, "maxpieces");
 		if (p) {
 			p += std::strlen("maxpieces");
-			while (*p != '=')
+			while (*p && *p != '=')
 				++p;
+			if (!*p)
+				return;		/* "maxpieces" with no '=' */
 			++p;
 			while (std::isspace(*p))
 				++p;
@@ -47,6 +55,8 @@ EGDB_DRIVER *egdb_open(char const *options,
 	char msg[MAXMSG];
 	EGDB_DRIVER *handle = 0;
 
+	if (msg_fn == NULL)
+		msg_fn = no_msgs;
 	stat = egdb_identify(directory, &db_type, &max_pieces);
 	if (stat) {
 		std::sprintf(msg, "No egdb found\n");

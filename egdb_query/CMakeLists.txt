@@ -4,7 +4,7 @@ get_filename_component(t ${project_relative_path} PATH)
 add_executable(${t}.main main.cpp)
 
 set_target_properties(${t}.main PROPERTIES
-    CXX_STANDARD 11
+    CXX_STANDARD 17
     CXX_STANDARD_REQUIRED YES
 )
 

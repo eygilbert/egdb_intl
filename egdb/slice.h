@@ -1,4 +1,5 @@
 #pragma once
+#include <tuple>
 #include <iosfwd>   // ostream
 
 namespace egdb_interface {
@@ -16,7 +17,7 @@ namespace egdb_interface {
     class Slice
     {
         static const int min_ncolor = 1;
-        static const int max_ncolor = 5;
+        static const int max_ncolor = 6;
 
         int npieces_;
         int nb_;
@@ -72,6 +73,10 @@ namespace egdb_interface {
         int nbk()     const { return nbk_; }
         int nwm()     const { return nwm_; }
         int nwk()     const { return nwk_; }
+		inline auto as_tuple(void) const
+		{ 
+			return std::make_tuple(npieces(), nb(), nbk(), nwk()); 
+		}  
     };
 
     bool operator==(Slice const& lhs, Slice const& rhs);
@@ -83,5 +88,10 @@ namespace egdb_interface {
     }
 
     std::ostream& operator<<(std::ostream& str, Slice const& s);
+	
+	inline bool operator <(const Slice &s1, const Slice &s2)
+	{       
+		return s1.as_tuple() < s2.as_tuple();
+	}
 
 }   // namespace egdb_interface

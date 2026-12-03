@@ -29,7 +29,8 @@ static unsigned int binomial_coefficient(int n, int k)
 		i--;
 	}
 
-	return((unsigned int)(result));
+	assert(result < ((int64_t)1 << 32));
+	return((uint32_t)(result));
 }
 
 

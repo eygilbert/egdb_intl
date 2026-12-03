@@ -8,7 +8,7 @@ For other languages, see the repository branch named `dll`. There is a DLL inter
 
 # Overview 
 
-The source code can be compiled for Windows using Microsoft Visual Studio 2019, and for Linux using g++ or Clang. The function `egdb_lookup()` to lookup the value of a position in the database is thread-safe and can be used in a multi-threaded search engine.
+The source code can be compiled for Windows using Microsoft Visual Studio, and for Linux using g++ or Clang. The function `egdb_lookup()` to lookup the value of a position in the database is thread-safe and can be used in a multi-threaded search engine.
 
 The code can be used to access 2 versions of the win, loss, draw (WLD) database, a distance-to-win (DTW) database, and a distance-to-conversion (MTC) database. With the exception of the DTW db, these databases have information for positions with up to 8 pieces and with up to 5 pieces on one side. The DTW db has information for position with up to 7 pieces.
 
@@ -38,16 +38,15 @@ The source code of this driver can be downloaded or cloned from GitHub
 **System requirements**
 
 The minimum requirements depend on the operating system in use (Windows or Linux), whether the system is 32-bit or 64-bit, and whether it is used in a single-threaded or a multi-threaded program.
-  - On Windows: the Microsoft Visual C++ 2019 (for which there is a free [Community Edition](https://www.visualstudio.com/)) and higher. It is possible that earlier versions of Microsoft Visual C++ are also compatible. This is not supported however.
+  - On Windows: Microsoft Visual C++ (there is a free [Community Edition](https://www.visualstudio.com/)). The project files are for Visual Studio 2026 (platform toolset v145). Visual Studio will offer to retarget them to an older toolset; any version that supports C++17 should work.
     - For 32-bit systems, the macro `USE_WIN_API` must have been defined.
     - For 64-bit systems, the macro `USE_WIN_API` can be used to switch between the Windows API and the C++ Standard Library.
-  - On Linux: a 64-bit system and
-    - For single-threaded programs: a C++98 conforming compiler (all known versions of g++ and Clang).
-    - For multi-threaded programs: a C++11 conforming compiler with a Standard Library that supports the headers `<atomic>` and `<thread>`. The driver has been tested with g++ 4.8 and higher, and Clang 3.3 and higher.
+  - On Linux: a 64-bit system and a C++17 compiler. The driver has been tested with g++ 15.
+  - On 64-bit systems the driver uses the BMI2 `pext` instruction when the CPU has it (Intel Haswell and later), and portable code otherwise. The check is made at run time, so the same executable runs on any x86-64 CPU.
 
 **Compiling the driver**
 
-  - On Windows: The `example` directory includes a project file for Microsoft Visual Studio 2019. Alternatively, one can use the CMake GUI for Windows to automatically generate a Visual Studio project file. To run the example, edit the macro `DB_PATH` near the top of `example/main.cpp` to point it to the location of your db files, then compile and run without arguments. When integrating the driver into your own Visual Studio projects, be aware that the driver uses C standard library functions that VS2019 will give warnings about. A simple way to turn off these warnings is by adding the preprocessor definition _CRT_SECURE_NO_WARNINGS to the project file. 
+  - On Windows: The `example` directory includes a project file for Microsoft Visual Studio. Alternatively, one can use the CMake GUI for Windows to automatically generate a Visual Studio project file. To run the example, edit the macro `DB_PATH` near the top of `example/main.cpp` to point it to the location of your db files, then compile and run without arguments. When integrating the driver into your own Visual Studio projects, be aware that the driver uses C standard library functions that Visual Studio will give warnings about. A simple way to turn off these warnings is by adding the preprocessor definition _CRT_SECURE_NO_WARNINGS to the project file. 
   - On Linux: do the usual CMake incantations for an out-of-tree build:
 
 
@@ -58,7 +57,7 @@ The minimum requirements depend on the operating system in use (Windows or Linux
 
 # Using the drivers
 
-The public interface to the databases is defined in the header `egdb/egdb_intl.h`. Include this file in any source file that needs to interface with the databases, and also build and link against the various source files in the directories `builddb`, `egdb` and `engine`. The primary functions for using the databases are `egdb_open()`, `egdb_close()` and `egdb_lookup()`. 
+The public interface to the databases is defined in the header `egdb/egdb_intl.h`. Include this file in any source file that needs to interface with the databases, and also build and link against the various source files in the directories `builddb`, `egdb`, `engine`, `Huffman` and `Re-pair`. The primary functions for using the databases are `egdb_open()`, `egdb_close()` and `egdb_lookup()`. 
 
 To avoid name collisions with users' public names, all declarations in `egdb_intl.h` are wrapped in a namespace named `egdb_interface`. You'll need to either include a `using namespace egdb_interface;` statement in your source files, or prefix any use of the driver interface names with the namespace name, e.g. `egdb_interface::egdb_open`. If you find the long namespace name annoying to type, you can define a short alias using something like 
 
@@ -129,6 +128,14 @@ The DTW database is identified as type `EGDB_DTW`. It has filenames with suffixe
 
 ---
 
+# Testing the drivers
+
+`egdb_test` is the regression test for the drivers. It checks the indexing functions, the CRC values of the database files, lookups in each type of database, and multi-threaded access. The database paths are given as options, usually in an options file, and a database with no path is skipped. Run it from the repository root (the MTC test reads `egdb_test/10x10 HighMtc.txt`); run it with no options to see the list of options and tests. For example, on Linux:
+
+    ./build/egdb_test/egdb_test.main --wld-v2 /path/to/wld_database --mtc /path/to/mtc_database --dtw /path/to/dtw_database
+
+`egdb_test/linux_rein.ini` is an example of an options file, used as `@egdb_test/linux_rein.ini`; options after the file name override it. `--speedup 1` (the default) is the most thorough test, and `--speedup 5` or `10` are faster. All output goes to `egdb_test.log`; the run stops at the first error, and a passing run ends with "Tests complete, no errors".
+
 # Reference documentation
 
 The [reference documentation](doc/reference.md) of the entire `egdb/egdb_intl.h` header.
@@ -139,7 +146,7 @@ Rein Halbersma ported the code to Linux and improved it in other ways also. Than
 
 # License
 
-    Original work Copyright (C) 2007-2020 Ed Gilbert
+    Original work Copyright (C) 2007-2026 Ed Gilbert
     Linux port Copyright (C) 2016 Rein Halbersma and Ed Gilbert
 
 Distributed under the Boost Software License, Version 1.0.

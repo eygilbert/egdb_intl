@@ -5,6 +5,7 @@
 #include "engine/bool.h"
 #include "engine/fen.h"
 #include "engine/move_api.h"
+#include <algorithm>
 #include <cassert>
 #include <climits>
 #include <csetjmp>
@@ -228,25 +229,109 @@ bool is_repetition(BOARD *history, BOARD *p, int depth)
 	return(false);
 }
 
+static bool is_wld_value(int value)
+{
+	return(value == EGDB_WIN || value == EGDB_DRAW || value == EGDB_LOSS);
+}
+
+
+static uint32_t hash_position(BOARD *p, int color)
+{
+	uint64_t h;
+
+	h = p->black * 0x9E3779B97F4A7C15ull;
+	h ^= p->white * 0xC2B2AE3D27D4EB4Full;
+	h ^= p->king * 0x165667B19E3779F9ull;
+	h ^= (uint64_t)color;
+	h ^= h >> 29;
+	h *= 0xBF58476D1CE4E5B9ull;
+	h ^= h >> 32;
+	return((uint32_t)h);
+}
+
+
+/*
+ * Hashtable of search results. It holds only results that do not depend on a repetition draw or on
+ * the depth limit, so they are the true values of the positions and can be used anywhere in the tree,
+ * and in later searches with the same db.
+ */
+wld_search::TT_ENTRY *wld_search::tt_probe(BOARD *p, int color)
+{
+	TT_ENTRY *e;
+
+	if (hashtable.empty())
+		return(nullptr);
+	e = &hashtable[hash_position(p, color) & (hashtable.size() - 1)];
+	if (e->bound == TT_NONE || e->color != color || e->black != p->black || e->white != p->white || e->king != p->king)
+		return(nullptr);
+	return(e);
+}
+
+
+void wld_search::tt_store(BOARD *p, int color, int value, int bound)
+{
+	TT_ENTRY *e;
+
+	if (hashtable.empty() || !is_wld_value(value))
+		return;
+	e = &hashtable[hash_position(p, color) & (hashtable.size() - 1)];
+	e->black = p->black;
+	e->white = p->white;
+	e->king = p->king;
+	e->color = (char)color;
+	e->value = (char)value;
+	e->bound = (char)bound;
+}
+
+
+/*
+ * Get the value of a successor without a search, if it is a terminal position or a direct db lookup.
+ * Return false if it needs a search, or is a repetition (the search handles those).
+ */
+bool wld_search::direct_value(BOARD *p, int color, int depth, int *value)
+{
+	if (p->black == 0 || p->white == 0) {
+		if ((p->black == 0) == (color == BLACK))
+			*value = EGDB_LOSS;
+		else
+			*value = EGDB_WIN;
+		return(true);
+	}
+	if (is_repetition(rep_check_positions, p, depth))
+		return(false);
+	if (canjump(p, color))
+		return(false);
+	if (requires_nonside_capture_test(p) && canjump(p, OTHER_COLOR(color)))
+		return(false);
+	*value = egdb_lookup(handle, (EGDB_POSITION *)p, color, 0);
+	return(is_wld_value(*value));
+}
+
+
 /*
  * Caution: this function is not thread-safe.
+ * *tainted is set true if the value depends on a repetition draw, the depth limit, or a db value
+ * that is not available. Those values are not stored in the hashtable.
  */
-int wld_search::lookup_with_rep_check(BOARD *p, int color, int depth, int maxdepth, int alpha, int beta, bool force_root_search)
+int wld_search::lookup_with_rep_check(BOARD *p, int color, int depth, int maxdepth, int alpha, int beta, bool force_root_search, bool *tainted)
 {
 	int i;
 	int movecount;
 	int side_capture;
-	int value, bestvalue;
+	int value, bestvalue, orig_alpha;
+	bool child_tainted, any_tainted, pure_window;
+	bool resolved[MAXMOVES];
+	TT_ENTRY *e;
 	MOVELIST movelist;
 
+	*tainted = false;
 	rep_check_positions[depth] = *p;
 	++nodes;
 	if (maxnodes && (nodes >= maxnodes))
 		longjmp(env, 1);
 
 	if (timeout && (nodes & 63) == 63) {
-		clock_t t1 = clock();
-		if ((t1 - t0) > timeout)
+		if (elapsed_msec() > timeout)
 			longjmp(env, 1);
 	}
 
@@ -265,18 +350,27 @@ int wld_search::lookup_with_rep_check(BOARD *p, int color, int depth, int maxdep
 	}
 
 	/* Check for draw by repetition. */
-	if (is_repetition(rep_check_positions, p, depth))
+	if (is_repetition(rep_check_positions, p, depth)) {
+		*tainted = true;
 		return(EGDB_DRAW);
+	}
 
 	side_capture = 0;
 	if (canjump(p, color) == 0) {
 		if (depth != 0 || !force_root_search) {
-			if (!requires_nonside_capture_test(p))
-				return(egdb_lookup(handle, (EGDB_POSITION *)p, color, 0));
+			if (!requires_nonside_capture_test(p)) {
+				value = egdb_lookup(handle, (EGDB_POSITION *)p, color, 0);
+				if (!is_wld_value(value))
+					*tainted = true;
+				return(value);
+			}
 			if (canjump(p, OTHER_COLOR(color)) == 0) {
 				value = egdb_lookup(handle, (EGDB_POSITION *)p, color, 0);
-				if (value != EGDB_UNKNOWN)
+				if (value != EGDB_UNKNOWN) {
+					if (!is_wld_value(value))
+						*tainted = true;
 					return(value);
+				}
 			}
 		}
 	}
@@ -287,7 +381,21 @@ int wld_search::lookup_with_rep_check(BOARD *p, int color, int depth, int maxdep
 		maxdepth_reached = depth;
 
 	if (depth >= maxdepth) {
+		*tainted = true;
 		return(EGDB_UNKNOWN);
+	}
+
+	/* A value from an earlier search. */
+	pure_window = is_wld_value(alpha) && is_wld_value(beta);
+	e = tt_probe(p, color);
+	if (e) {
+		++tt_hits;
+		if (e->bound == TT_EXACT)
+			return(e->value);
+		if (e->bound == TT_LOWER && is_greater_or_equal(e->value, beta))
+			return(e->value);
+		if (e->bound == TT_UPPER && is_greater_or_equal(alpha, e->value))
+			return(e->value);
 	}
 
 	/* We have a capture.  Have to do a search. */
@@ -301,17 +409,54 @@ int wld_search::lookup_with_rep_check(BOARD *p, int color, int depth, int maxdep
 		return(EGDB_LOSS);
 	}
 
-	/* look up all successors. */
+	/* First the successors that have a value without a search. */
+	orig_alpha = alpha;
 	bestvalue = EGDB_LOSS;
 	for (i = 0; i < movecount; ++i) {
-		value = negate(lookup_with_rep_check(movelist.board + i, OTHER_COLOR(color), depth + 1, maxdepth, negate(beta), negate(alpha), force_root_search));
+		resolved[i] = direct_value(movelist.board + i, OTHER_COLOR(color), depth + 1, &value);
+		if (!resolved[i])
+			continue;
+		++nodes;
+		value = negate(value);
+		if (is_greater_or_equal(value, beta)) {
+			value = bestvalue_improve(value, beta);
+			if (pure_window)
+				tt_store(p, color, value, TT_LOWER);
+			return(value);
+		}
+		bestvalue = bestvalue_improve(value, bestvalue);
+		if (is_greater(bestvalue, alpha))
+			alpha = bestvalue;
+	}
+
+	/* Search the others. */
+	any_tainted = false;
+	for (i = 0; i < movecount; ++i) {
+		if (resolved[i])
+			continue;
+		value = negate(lookup_with_rep_check(movelist.board + i, OTHER_COLOR(color), depth + 1, maxdepth, negate(beta), negate(alpha), force_root_search, &child_tainted));
 		log_tree(value, depth + 1, color);
-		if (is_greater_or_equal(value, beta))
-			return(bestvalue_improve(value, beta));
+		if (is_greater_or_equal(value, beta)) {
+			value = bestvalue_improve(value, beta);
+
+			/* A cutoff depends only on this successor. */
+			*tainted = child_tainted;
+			if (!child_tainted && pure_window)
+				tt_store(p, color, value, TT_LOWER);
+			return(value);
+		}
+		any_tainted |= child_tainted;
 
 		bestvalue = bestvalue_improve(value, bestvalue);
 		if (is_greater(bestvalue, alpha))
 			alpha = bestvalue;
+	}
+	*tainted = any_tainted;
+	if (!any_tainted && pure_window) {
+		if (is_greater(bestvalue, orig_alpha))
+			tt_store(p, color, bestvalue, TT_EXACT);
+		else
+			tt_store(p, color, bestvalue, TT_UPPER);
 	}
 	return(bestvalue);
 }
@@ -331,33 +476,38 @@ int wld_search::lookup_with_rep_check(BOARD *p, int color, int depth, int maxdep
  */
 int wld_search::lookup_with_search(BOARD *p, int color, bool force_root_search)
 {
-	int status, i;
-	int value = EGDB_UNKNOWN;	// prevent using unitialized memory
+	int status;
+	int value;
+	bool tainted;
 
+	/* The hashtable holds values from one db; start empty with another one. */
+	if (hashtable.empty() && hashtable_bits)
+		hashtable.resize((size_t)1 << hashtable_bits);
+	if (tt_handle != handle) {
+		std::fill(hashtable.begin(), hashtable.end(), TT_ENTRY());
+		tt_handle = handle;
+	}
 	nodes = 0;
-	t0 = clock();
+	tt_hits = 0;
+	limit_hit = false;
+	t0 = std::chrono::steady_clock::now();
 	reset_maxdepth();
-
 	status = setjmp(env);
 	if (status) {
-		char buf[150];
+		limit_hit = true;
+		if (msg_fn) {
+			char buf[150];
+			char msg[300];
 
-		print_fen(p, color, buf);
-		std::printf("wld lookup max node count or time limit exceeded, nodes %d, time %.3f sec, (not an error): %s\n", 
-					nodes, (clock() - t0) / 1000.00, buf);
+			print_fen(p, color, buf);
+			std::snprintf(msg, sizeof(msg), "wld lookup max node count or time limit exceeded, nodes %d, time %.3f sec, (not an error): %s\n",
+						nodes, elapsed_msec() / 1000.0, buf);
+			(*msg_fn)(msg);
+		}
 		return(EGDB_UNKNOWN);
 	}
 
-	for (i = 1; i < maxrepdepth; ++i) {
-		value = lookup_with_rep_check(p, color, 0, i, EGDB_LOSS, EGDB_WIN, force_root_search);
-		switch (value) {
-		case EGDB_WIN:
-		case EGDB_DRAW:
-		case EGDB_LOSS:
-			return(value);
-		}
-	}
-
+	value = lookup_with_rep_check(p, color, 0, maxrepdepth, EGDB_LOSS, EGDB_WIN, force_root_search, &tainted);
 	return(value);
 }
 

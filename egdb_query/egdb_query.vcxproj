@@ -19,15 +19,14 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\builddb\compression_tables.cpp" />
     <ClCompile Include="..\builddb\indexing.cpp" />
+    <ClCompile Include="..\builddb\rle_tables.cpp" />
     <ClCompile Include="..\egdb\crc.cpp" />
     <ClCompile Include="..\egdb\egdb_common.cpp" />
+    <ClCompile Include="..\egdb\egdb_dtw.cpp" />
     <ClCompile Include="..\egdb\egdb_identify.cpp" />
     <ClCompile Include="..\egdb\egdb_mtc_runlen.cpp" />
     <ClCompile Include="..\egdb\egdb_open.cpp" />
-    <ClCompile Include="..\egdb\egdb_search.cpp" />
-    <ClCompile Include="..\egdb\egdb_wld_huffman.cpp" />
     <ClCompile Include="..\egdb\egdb_wld_runlen.cpp" />
     <ClCompile Include="..\egdb\egdb_wld_tunstall_v1.cpp" />
     <ClCompile Include="..\egdb\egdb_wld_tunstall_v2.cpp" />
@@ -37,18 +36,22 @@
     <ClCompile Include="..\engine\bitcount.cpp" />
     <ClCompile Include="..\engine\board.cpp" />
     <ClCompile Include="..\engine\fen.cpp" />
+    <ClCompile Include="..\engine\instruction_set.cpp" />
     <ClCompile Include="..\engine\move.cpp" />
+    <ClCompile Include="..\engine\pext.cpp" />
     <ClCompile Include="..\engine\reverse.cpp" />
+    <ClCompile Include="..\Huffman\bitbuf.cpp" />
+    <ClCompile Include="..\Huffman\huffman.cpp" />
+    <ClCompile Include="..\Re-pair\utils.cpp" />
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\builddb\compression_tables.h" />
     <ClInclude Include="..\builddb\indexing.h" />
+    <ClInclude Include="..\builddb\rle_tables.h" />
     <ClInclude Include="..\builddb\tunstall_decompress.h" />
     <ClInclude Include="..\egdb\crc.h" />
     <ClInclude Include="..\egdb\egdb_common.h" />
     <ClInclude Include="..\egdb\egdb_intl.h" />
-    <ClInclude Include="..\egdb\egdb_search.h" />
     <ClInclude Include="..\egdb\platform.h" />
     <ClInclude Include="..\egdb\slice.h" />
     <ClInclude Include="..\egdb_ext\egdb_intl_ext.h" />
@@ -56,12 +59,19 @@
     <ClInclude Include="..\engine\bitcount.h" />
     <ClInclude Include="..\engine\board.h" />
     <ClInclude Include="..\engine\bool.h" />
+    <ClInclude Include="..\engine\config.h" />
     <ClInclude Include="..\engine\fen.h" />
+    <ClInclude Include="..\engine\instruction_set.h" />
     <ClInclude Include="..\engine\lock.h" />
     <ClInclude Include="..\engine\move.h" />
     <ClInclude Include="..\engine\move_api.h" />
+    <ClInclude Include="..\engine\pext.h" />
     <ClInclude Include="..\engine\project.h" />
     <ClInclude Include="..\engine\reverse.h" />
+    <ClInclude Include="..\Huffman\bitbuf.h" />
+    <ClInclude Include="..\Huffman\huffman.h" />
+    <ClInclude Include="..\Packed_array\Packed_array.h" />
+    <ClInclude Include="..\Re-pair\repair.h" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="..\egdb\huffman_decompress.txt" />
@@ -74,27 +84,28 @@
   <PropertyGroup Label="Globals">
     <ProjectGuid>{56C7E836-AF29-454E-BB23-805A98F610DC}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v140</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v140</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v140</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v140</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">

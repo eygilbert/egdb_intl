@@ -5,7 +5,7 @@ add_executable(${t}.main main.cpp)
 
 # can be changed to 98 in single-threaded programs
 set_target_properties(${t}.main PROPERTIES
-    CXX_STANDARD 11
+    CXX_STANDARD 17
     CXX_STANDARD_REQUIRED YES
 )
 

@@ -11,7 +11,7 @@ struct MOVELIST {
 
 struct CAPTURE_INFO {
     char capture_count;
-    BOARD path[MAXPIECES_JUMPED];
+    BOARD path[MAXPIECES_JUMPED + 1];	/* The start position and the position after each jump. */
 };
 
 struct GAMEPOS {
@@ -32,6 +32,7 @@ int build_movelist_path(const BOARD *board, int color, MOVELIST *movelist, CAPTU
 int build_nonjump_list(const BOARD *board, MOVELIST *movelist, int color);
 int build_man_nonjump_list(const BOARD *board, MOVELIST *movelist, int color);
 int build_king_nonjump_list(const BOARD *board, MOVELIST *movelist, int color);
+bool has_nonjump_move(const BOARD *board, int color);
 int canjump(BOARD *board, int color);
 
 template <bool save_capture_info>

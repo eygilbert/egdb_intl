@@ -66,6 +66,14 @@ public:
 		std::vector<Rule> symtable;
 	};
 
+	Repair(void) {
+		text_length = 0;
+		seq = nullptr;
+		num_pairs = 0;
+		ht_size = 0;
+		hashtable = nullptr;
+		pq_index = 0;
+	};
 	~Repair(void) {close();};
 	void compress(std::vector<Input_t> &input, int maxcodes);
 	int verify_compressed(std::vector<Input_t> &original, std::vector<uint16_t> &compressed);

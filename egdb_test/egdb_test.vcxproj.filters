@@ -45,7 +45,7 @@
     <ClCompile Include="..\engine\move.cpp">
       <Filter>engine</Filter>
     </ClCompile>
-    <ClCompile Include="..\builddb\compression_tables.cpp">
+    <ClCompile Include="..\builddb\rle_tables.cpp">
       <Filter>builddb</Filter>
     </ClCompile>
     <ClCompile Include="..\egdb\egdb_mtc_runlen.cpp">
@@ -96,6 +96,12 @@
     <ClCompile Include="..\Egdb\mtc_probe.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
+    <ClCompile Include="..\Engine\pext.cpp">
+      <Filter>engine</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Engine\instruction_set.cpp">
+      <Filter>engine</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\Engine\bicoef.h">
@@ -122,7 +128,7 @@
     <ClInclude Include="..\Engine\fen.h">
       <Filter>engine</Filter>
     </ClInclude>
-    <ClInclude Include="..\builddb\compression_tables.h">
+    <ClInclude Include="..\builddb\rle_tables.h">
       <Filter>builddb</Filter>
     </ClInclude>
     <ClInclude Include="..\builddb\tunstall_decompress.h">
@@ -169,6 +175,12 @@
     </ClInclude>
     <ClInclude Include="..\Egdb\mtc_probe.h">
       <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Engine\pext.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Engine\instruction_set.h">
+      <Filter>engine</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

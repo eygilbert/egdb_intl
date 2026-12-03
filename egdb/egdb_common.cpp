@@ -111,8 +111,8 @@ int read_file(FILE_HANDLE fp, unsigned char *buf, size_t size, int pagesize)
 		stat = read_from_file(fp, buf, request_size, &bytes_read);
 		if (!stat)
 			return(0);
-		if (bytes_read < request_size)
-			return(1);
+		if (bytes_read < request_size || bytes_read >= size)
+			return(1);		/* end of file, or the rounded-up last read covered the rest */
 		buf += bytes_read;
 		size -= bytes_read;
 	}
