@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Engine/project.h"
+#include "engine/project.h"
 
 namespace egdb_interface {
 
 #define MAXSQUARE_BICOEF 50
-#define MAXPIECES_BICOEF 8
+#define MAXPIECES_BICOEF 6
 
 extern unsigned int bicoef[MAXSQUARE_BICOEF + 1][MAXPIECES_BICOEF + 1];
 extern bool did_initbicoef;

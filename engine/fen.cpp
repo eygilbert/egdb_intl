@@ -35,7 +35,11 @@ void print_fen_side(BITBOARD sidebb, BITBOARD king, std::string &fenstr)
 {
 	int bitnum, square0, count;
 	BITBOARD sq, newsidebb;
-	const bool enable_ranges = false;
+#ifdef GB_RULES
+	const bool enable_ranges = false;	/* The GB rules DLL keeps writing no ranges, for its existing users. */
+#else
+	const bool enable_ranges = true;	/* Write runs of 3 or more squares as ranges, e.g. W31-50 (PDN 3.0). */
+#endif
 
 	while (sidebb) {
 		sq = get_lsb(sidebb);
@@ -102,15 +106,15 @@ int parse_fen(const char *buf, BOARD *board, int *ret_color)
 	int king;
 	const char *lastp;
 
-	while (std::isspace(*buf))
+	while (std::isspace((unsigned char)*buf))
 		++buf;
 	if (*buf == '"')
 		++buf;
 
 	/* Get the color. */
-	if (std::toupper(*buf) == 'B')
+	if (std::toupper((unsigned char)*buf) == 'B')
 		*ret_color = BLACK;
-	else if (std::toupper(*buf) == 'W')
+	else if (std::toupper((unsigned char)*buf) == 'W')
 		*ret_color = WHITE;
 	else
 		return(1);
@@ -129,35 +133,37 @@ int parse_fen(const char *buf, BOARD *board, int *ret_color)
 			++buf;
 			continue;
 		}
-		if (std::toupper(*buf) == 'W') {
+		if (std::toupper((unsigned char)*buf) == 'W') {
 			color = WHITE;
 			++buf;
 			continue;
 		}
-		if (std::toupper(*buf) == 'B') {
+		if (std::toupper((unsigned char)*buf) == 'B') {
 			color = BLACK;
 			++buf;
 			continue;
 		}
-		if (std::toupper(*buf) == 'K') {
+		if (std::toupper((unsigned char)*buf) == 'K') {
 			king = 1;
 			++buf;
 		}
-		for (square = 0; std::isdigit(*buf); ++buf)
+		for (square = 0; std::isdigit((unsigned char)*buf); ++buf)
 			square = 10 * square + (*buf - '0');
 
 		square2 = square;
 		if (*buf == ',' || *buf == ':')
 			++buf;
 
-		else if (*buf == '-' && std::isdigit(buf[1])) {
+		else if (*buf == '-' && std::isdigit((unsigned char)buf[1])) {
 			++buf;
-			for (square2 = 0; std::isdigit(*buf); ++buf)
+			for (square2 = 0; std::isdigit((unsigned char)*buf); ++buf)
 				square2 = 10 * square2 + (*buf - '0');
 			if (*buf == ',' || *buf == ':')
 				++buf;
 		}
 
+		if (square > NUMSQUARES || square2 > NUMSQUARES)
+			return(1);
 		if (square && square <= square2) {
 			for (s = square; s <= square2; ++s) {
 				if (color == WHITE)

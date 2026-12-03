@@ -586,6 +586,10 @@ int canjump(BOARD *board, int color)
 }
 #endif
 
+/* The king move macros stop adding moves when the movelist is full. Composed positions
+ * with many kings can have more than MAXMOVES moves; the rest are left out.
+ * Men can make at most 40 non-capture moves, so the man moves need no check.
+ */
 #define BLACK_KING_MOVE(shift_op, revshift_op, shift) \
 	/* Left forward kings. */	\
 	mask = (bk shift_op shift) & free;	\
@@ -596,6 +600,8 @@ int canjump(BOARD *board, int color)
 		mask -= to;	\
 		from = to revshift_op shift;	\
 		while (1) {	\
+			if (mlp >= mlend)	\
+				break;	\
 			mlp->black = board->black - from + to;	\
 			mlp->king = board->king - from + to;	\
 			mlp->white = board->white;	\
@@ -616,6 +622,8 @@ int canjump(BOARD *board, int color)
 		mask -= to;	\
 		from = to revshift_op shift;	\
 		while (1) {	\
+			if (mlp >= mlend)	\
+				break;	\
 			mlp->white = board->white - from + to;	\
 			mlp->king = board->king - from + to;	\
 			mlp->black = board->black;	\
@@ -636,9 +644,10 @@ int build_nonjump_list(const BOARD *board, MOVELIST *movelist, int color)
 	BITBOARD mask;
 	BITBOARD bk, wk;
 	BITBOARD from, to;
-	BOARD *mlp;
+	BOARD *mlp, *mlend;
 
 	mlp = movelist->board;
+	mlend = movelist->board + MAXMOVES;
 	free = ~(board->black | board->white) & ALL_SQUARES;
 	if (color == BLACK) {
 
@@ -815,9 +824,10 @@ int build_king_nonjump_list(const BOARD *board, MOVELIST *movelist, int color)
 	BITBOARD mask;
 	BITBOARD bk, wk;
 	BITBOARD from, to;
-	BOARD *mlp;
+	BOARD *mlp, *mlend;
 
 	mlp = movelist->board;
+	mlend = movelist->board + MAXMOVES;
 	free = ~(board->black | board->white) & ALL_SQUARES;
 	if (color == BLACK) {
 
@@ -1097,6 +1107,9 @@ static void man_jump(BITBOARD jumped, MOVELIST *movelist, BITBOARD jumper, int n
 			local->largest_num_jumps = num_jumps;
 		}
 
+		/* Leave room for copy_path(), which writes cap[count + 1]. */
+		if (movelist->count >= MAXMOVES - 1)
+			return;
 		movelist->board[movelist->count].white &= ~jumped;
 		movelist->board[movelist->count].king &= ~jumped;
 		if (save_capture_info)
@@ -1351,6 +1364,30 @@ int has_a_king_move(BOARD *p, int color)
 			return 1;
 	}
 	return 0;
+}
+
+
+/*
+ * Return true if color has a non-jump move, without building the list.
+ */
+bool has_nonjump_move(const BOARD *board, int color)
+{
+	BITBOARD free, fwd, back;
+
+	free = ~(board->black | board->white) & ALL_SQUARES;
+	if (color == BLACK) {
+		fwd = board->black;
+		back = board->black & board->king;
+	}
+	else {
+		fwd = board->white & board->king;
+		back = board->white;
+	}
+	if (((fwd << LEFT_FWD_SHIFT) | (fwd << RIGHT_FWD_SHIFT)) & free)
+		return(true);
+	if (((back >> LEFT_BACK_SHIFT) | (back >> RIGHT_BACK_SHIFT)) & free)
+		return(true);
+	return(false);
 }
 
 

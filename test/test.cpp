@@ -11,6 +11,7 @@
 #include "engine/project.h"
 #include <stdint.h>
 #include <algorithm>
+#include <chrono>
 #include <vector>
 
 using namespace egdb_interface;
@@ -211,15 +212,19 @@ void test_slice(int dbhandle, int nbm, int nbk, int nwm, int nwk)
 }
 
 
+/*
+ * Return the position after movestr, a move written by the dll's print_move().
+ * The whole string is matched: when two captures have the same from and to squares,
+ * the move is written with all its squares, e.g. 24x38x27x18.
+ */
 BOARD get_next_pos(BOARD &pos, int color, MOVELIST &movelist, const char *movestr)
 {
-	int from, to, mlfrom, mlto;
+	char buf[100];
 	BOARD retboard;
-	sscanf(movestr, "%d%*c%d", &from, &to);
 
 	for (int i = 0; i < movelist.count; ++i) {
-		get_fromto(&pos, movelist.board + i, color, &mlfrom, &mlto);
-		if (from == 1 + mlfrom && to == 1 + mlto)
+		print_move(&pos, movelist.board + i, color, buf);
+		if (strcmp(buf, movestr) == 0)
 			return(movelist.board[i]);
 	}
 	memset(&retboard, 0, sizeof(retboard));
@@ -227,10 +232,20 @@ BOARD get_next_pos(BOARD &pos, int color, MOVELIST &movelist, const char *movest
 }
 
 
+/* egdb_lookup_distance(), and how long it took in msec. */
+int timed_lookup_distance(int wld_handle, int dist_handle, const char *fen, int *distances, char moves[][20], int &msec)
+{
+	auto t0 = std::chrono::steady_clock::now();
+	int status = egdb_lookup_distance(wld_handle, dist_handle, fen, distances, moves);
+	msec = (int)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - t0).count();
+	return(status);
+}
+
+
 void dtw_test(Slice &slice, int wld_handle, int dtw_handle)
 {
 	int64_t size, index, incr, max_lookups;
-	int color, status;
+	int color, status, msec;
 	BOARD pos;
 	std::string fenstr;
 	char moves[MAXMOVES][20];
@@ -258,20 +273,25 @@ void dtw_test(Slice &slice, int wld_handle, int dtw_handle)
 				exit(1);
 			}
 			value = egdb_lookup_with_search(wld_handle, (Position *)&pos, color);
-			if (value == egdb_dll::EGDB_WIN || value == egdb_dll::EGDB_LOSS)
-				break;
+			if (value == egdb_dll::EGDB_WIN || value == egdb_dll::EGDB_LOSS) {
+				MOVELIST movelist;
+
+				/* A loss with no moves has no distance to look up. */
+				if (build_movelist(&pos, color, &movelist) > 0)
+					break;
+			}
 		}
 		if (sidx >= size)
 			break;
 
 		print_fen(&pos, color, fenstr);
-		status = egdb_lookup_distance(wld_handle, dtw_handle, fenstr.c_str(), distances, moves);
+		status = timed_lookup_distance(wld_handle, dtw_handle, fenstr.c_str(), distances, moves, msec);
 		if (status <= 0) {
 			MOVELIST movelist;
 			/* It might be a position with no moves. */
 			build_movelist(&pos, color, &movelist);
 			if (movelist.count != 0)
-				printf("dtw lookup timed out, status %d (not a bug)\n", status);
+				printf("dtw lookup failed, status %d, %d msec (a timeout if about 2000 msec): %s\n", status, msec, fenstr.c_str());
 			continue;
 		}
 
@@ -311,9 +331,9 @@ void dtw_test(Slice &slice, int wld_handle, int dtw_handle)
 				break;
 			color = OTHER_COLOR(color);
 			print_fen(&next, color, fenstr);
-			status = egdb_lookup_distance(wld_handle, dtw_handle, fenstr.c_str(), distances, moves);
+			status = timed_lookup_distance(wld_handle, dtw_handle, fenstr.c_str(), distances, moves, msec);
 			if (status <= 0) {
-				printf("dtw lookup timed out, status %d (not a bug)\n", status);
+				printf("dtw lookup failed, status %d, %d msec (a timeout if about 2000 msec): %s\n", status, msec, fenstr.c_str());
 				break;
 			}
 
@@ -358,6 +378,8 @@ void dtw_test(int wld_handle)
 		std::exit(1);
 	}
 	for (slice = Slice(2); slice.npieces() <= most_pieces; slice.increment()) {
+		if (slice.nb() > 5 || slice.nw() > 5)
+			continue;		/* The dbs have at most 5 pieces on a side. */
 		dtw_test(slice, wld_handle, dtw_handle);
 	}
 
@@ -608,7 +630,8 @@ int main(int argc, char *argv[])
 	dtw_test(handle);
 
 	for (Slice first(2), last(9); first != last; first.increment())
-		test_slice(handle, first.nbm(), first.nbk(), first.nwm(), first.nwk());
+		if (first.nb() <= 5 && first.nw() <= 5)		/* The db has at most 5 pieces on a side. */
+			test_slice(handle, first.nbm(), first.nbk(), first.nwm(), first.nwk());
 
 	result = egdb_close(handle);
 	if (result != 0)

@@ -1,6 +1,6 @@
 #include "engine/bicoef.h"
 #include <algorithm>
-#include <stdint.h>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 
@@ -29,7 +29,8 @@ static unsigned int binomial_coefficient(int n, int k)
 		i--;
 	}
 
-	return((unsigned int)(result));
+	assert(result < ((int64_t)1 << 32));
+	return((uint32_t)(result));
 }
 
 

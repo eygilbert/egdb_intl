@@ -8,6 +8,7 @@
 #ifdef _MSC_VER
 
 	#include <intrin.h>
+	#define NOMINMAX
 	#include <Windows.h>
 
 	#define MAXFILENAME MAX_PATH
@@ -36,6 +37,14 @@
 		MEMORYSTATUS memstat;
 		GlobalMemoryStatus(&memstat);
 		return((int)(memstat.dwAvailPhys / (1024 * 1024)));
+	}
+
+	inline
+	int get_mem_available_kb(void)
+	{
+		MEMORYSTATUS memstat;
+		GlobalMemoryStatus(&memstat);
+		return((int)(memstat.dwAvailPhys / (1024)));
 	}
 
 	inline
@@ -68,10 +77,17 @@
 		return sysconf(_SC_PAGESIZE);
 	}
 
+	/* Available (free) physical memory, as on Windows. _SC_PHYS_PAGES would be the total. */
 	inline
 	int get_mem_available_mb(void)
 	{
-		return (int)(sysconf(_SC_PHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024 * 1024));
+		return (int)((long long)sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024 * 1024));
+	}
+
+	inline
+	int get_mem_available_kb(void)
+	{
+		return (int)((long long)sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024));
 	}
 
 	inline
@@ -91,6 +107,7 @@
 
 	#ifdef USE_WIN_API
 
+		#define NOMINMAX
 		#include <Windows.h>
 
 		namespace egdb_interface {
@@ -163,8 +180,8 @@
 #if defined(_MSC_VER) && defined(USE_WIN_API)
 
 	#include <cassert>
-	#include <stdint.h>
-	
+	#include <cstdint>
+
 	namespace egdb_interface {
 
 	typedef HANDLE		FILE_HANDLE;
@@ -221,7 +238,7 @@
 	}	// namespace
 #else
 
-	#include <stdint.h>
+	#include <cstdint>
 	#include <cstdio>
 
 	namespace egdb_interface {
@@ -241,7 +258,7 @@
 	#ifdef _MSC_VER
 		// On both 32-bit and 64-bit Windows, a <long> is 32-bit, not 64-bit
 
-		#include <stdio.h>
+		#include <cstdio>
 
 		namespace egdb_interface {
 
@@ -317,8 +334,8 @@
 
 #ifdef _MSC_VER
 
+	#include <cstdint>
 	#include <intrin.h>
-	#include <stdint.h>
 
 	namespace egdb_interface {
 
@@ -390,7 +407,7 @@
 
 #else 
 
-	#include <stdint.h>
+	#include <cstdint>
 
 	namespace egdb_interface {
 
@@ -403,7 +420,7 @@
 	inline
 	int bit_scan_reverse(uint32_t x)
 	{
-		return x ? 31 - __builtin_clzll(x) : 0;
+		return x ? 31 - __builtin_clz(x) : 0;	/* __builtin_clz counts in 32 bits; clzll would count in 64 */
 	}
 
 	inline
@@ -448,7 +465,7 @@
 
 #ifdef _MSC_VER
 
-	#include <string.h>
+	#include <cstring>
 
 	namespace egdb_interface {
 	
@@ -459,6 +476,37 @@
 
 #else
 
-	#include<string.h>	// provides strcasecmp
+	#include<cstring>	// provides strcasecmp
+
+#endif
+
+// -------
+// Timer
+// -------
+
+#ifdef _MSC_VER
+
+	#include <intrin.h>
+	#define NOMINMAX
+	#include <Windows.h>
+
+	inline
+	uint32_t get_tick_count()
+	{
+		return GetTickCount();
+	}
+
+#else
+
+	// https://stackoverflow.com/a/24959236/ (answer by <chrono> author Howard Hinnant)
+
+	#include <chrono>
+
+	inline
+	uint32_t get_tick_count()
+	{
+		using namespace std::chrono;
+		return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+	}
 
 #endif

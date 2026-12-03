@@ -1,22 +1,22 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="build_dll.cpp">
-      <Filter>build_dll</Filter>
-    </ClCompile>
-    <ClCompile Include="dllmain.cpp">
-      <Filter>build_dll</Filter>
-    </ClCompile>
-    <ClCompile Include="..\builddb\compression_tables.cpp">
+    <ClCompile Include="..\builddb\indexing.cpp">
       <Filter>builddb</Filter>
     </ClCompile>
-    <ClCompile Include="..\builddb\indexing.cpp">
+    <ClCompile Include="..\builddb\rle_tables.cpp">
       <Filter>builddb</Filter>
     </ClCompile>
     <ClCompile Include="..\egdb\crc.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
+    <ClCompile Include="..\egdb\dtw_search.cpp">
+      <Filter>egdb</Filter>
+    </ClCompile>
     <ClCompile Include="..\egdb\egdb_common.cpp">
+      <Filter>egdb</Filter>
+    </ClCompile>
+    <ClCompile Include="..\egdb\egdb_dtw.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
     <ClCompile Include="..\egdb\egdb_identify.cpp">
@@ -37,7 +37,13 @@
     <ClCompile Include="..\egdb\egdb_wld_tunstall_v2.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
+    <ClCompile Include="..\egdb\mtc_probe.cpp">
+      <Filter>egdb</Filter>
+    </ClCompile>
     <ClCompile Include="..\egdb\slice.cpp">
+      <Filter>egdb</Filter>
+    </ClCompile>
+    <ClCompile Include="..\egdb\wld_search.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
     <ClCompile Include="..\engine\bicoef.cpp">
@@ -52,23 +58,20 @@
     <ClCompile Include="..\engine\fen.cpp">
       <Filter>engine</Filter>
     </ClCompile>
+    <ClCompile Include="..\engine\instruction_set.cpp">
+      <Filter>engine</Filter>
+    </ClCompile>
     <ClCompile Include="..\engine\move.cpp">
       <Filter>engine</Filter>
     </ClCompile>
-    <ClCompile Include="..\engine\reverse.cpp">
+    <ClCompile Include="..\engine\pext.cpp">
       <Filter>engine</Filter>
     </ClCompile>
     <ClCompile Include="..\engine\print_move.cpp">
       <Filter>engine</Filter>
     </ClCompile>
-    <ClCompile Include="..\egdb\wld_search.cpp">
-      <Filter>egdb</Filter>
-    </ClCompile>
-    <ClCompile Include="..\egdb\egdb_dtw.cpp">
-      <Filter>egdb</Filter>
-    </ClCompile>
-    <ClCompile Include="..\Re-pair\utils.cpp">
-      <Filter>Re-pair</Filter>
+    <ClCompile Include="..\engine\reverse.cpp">
+      <Filter>engine</Filter>
     </ClCompile>
     <ClCompile Include="..\Huffman\bitbuf.cpp">
       <Filter>Huffman</Filter>
@@ -76,38 +79,21 @@
     <ClCompile Include="..\Huffman\huffman.cpp">
       <Filter>Huffman</Filter>
     </ClCompile>
-    <ClCompile Include="..\egdb\dtw_search.cpp">
-      <Filter>egdb</Filter>
+    <ClCompile Include="..\Re-pair\utils.cpp">
+      <Filter>Re-pair</Filter>
     </ClCompile>
-    <ClCompile Include="..\egdb\mtc_probe.cpp">
-      <Filter>egdb</Filter>
+    <ClCompile Include="build_dll.cpp">
+      <Filter>build_dll</Filter>
+    </ClCompile>
+    <ClCompile Include="dllmain.cpp">
+      <Filter>build_dll</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <Filter Include="builddb">
-      <UniqueIdentifier>{18cd33a8-c06f-4562-8d15-c17f929ae06b}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="build_dll">
-      <UniqueIdentifier>{e6517fed-5778-4de5-ba46-0836405ccc6a}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="egdb">
-      <UniqueIdentifier>{69b5e632-c1ec-4b6d-aac8-88108328cb95}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="engine">
-      <UniqueIdentifier>{7615dc49-e548-4a08-937d-176c0678513d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Re-pair">
-      <UniqueIdentifier>{9ab27eb4-f806-47a9-8137-14ac3647b48d}</UniqueIdentifier>
-    </Filter>
-    <Filter Include="Huffman">
-      <UniqueIdentifier>{70dad1bb-997b-4789-bd7e-39baa7d2a617}</UniqueIdentifier>
-    </Filter>
-  </ItemGroup>
-  <ItemGroup>
-    <ClInclude Include="..\builddb\compression_tables.h">
+    <ClInclude Include="..\builddb\indexing.h">
       <Filter>builddb</Filter>
     </ClInclude>
-    <ClInclude Include="..\builddb\indexing.h">
+    <ClInclude Include="..\builddb\rle_tables.h">
       <Filter>builddb</Filter>
     </ClInclude>
     <ClInclude Include="..\builddb\tunstall_decompress.h">
@@ -116,16 +102,28 @@
     <ClInclude Include="..\egdb\crc.h">
       <Filter>egdb</Filter>
     </ClInclude>
+    <ClInclude Include="..\egdb\distance.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\egdb\dtw_search.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
     <ClInclude Include="..\egdb\egdb_common.h">
       <Filter>egdb</Filter>
     </ClInclude>
     <ClInclude Include="..\egdb\egdb_intl.h">
       <Filter>egdb</Filter>
     </ClInclude>
+    <ClInclude Include="..\egdb\mtc_probe.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
     <ClInclude Include="..\egdb\platform.h">
       <Filter>egdb</Filter>
     </ClInclude>
     <ClInclude Include="..\egdb\slice.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\egdb\wld_search.h">
       <Filter>egdb</Filter>
     </ClInclude>
     <ClInclude Include="..\engine\bicoef.h">
@@ -146,6 +144,9 @@
     <ClInclude Include="..\engine\fen.h">
       <Filter>engine</Filter>
     </ClInclude>
+    <ClInclude Include="..\engine\instruction_set.h">
+      <Filter>engine</Filter>
+    </ClInclude>
     <ClInclude Include="..\engine\lock.h">
       <Filter>engine</Filter>
     </ClInclude>
@@ -155,36 +156,47 @@
     <ClInclude Include="..\engine\move_api.h">
       <Filter>engine</Filter>
     </ClInclude>
+    <ClInclude Include="..\engine\pext.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\print_move.h">
+      <Filter>engine</Filter>
+    </ClInclude>
     <ClInclude Include="..\engine\project.h">
       <Filter>engine</Filter>
     </ClInclude>
     <ClInclude Include="..\engine\reverse.h">
       <Filter>engine</Filter>
     </ClInclude>
-    <ClInclude Include="..\engine\print_move.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\egdb\wld_search.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Re-pair\repair.h">
-      <Filter>Re-pair</Filter>
+    <ClInclude Include="..\Huffman\bitbuf.h">
+      <Filter>Huffman</Filter>
     </ClInclude>
     <ClInclude Include="..\Huffman\huffman.h">
       <Filter>Huffman</Filter>
     </ClInclude>
-    <ClInclude Include="..\Huffman\bitbuf.h">
-      <Filter>Huffman</Filter>
+    <ClInclude Include="..\Re-pair\repair.h">
+      <Filter>Re-pair</Filter>
     </ClInclude>
-    <ClInclude Include="..\egdb\dtw_search.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\egdb\distance.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\egdb\mtc_probe.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="builddb">
+      <UniqueIdentifier>{18cd33a8-c06f-4562-8d15-c17f929ae06b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="build_dll">
+      <UniqueIdentifier>{e6517fed-5778-4de5-ba46-0836405ccc6a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="egdb">
+      <UniqueIdentifier>{69b5e632-c1ec-4b6d-aac8-88108328cb95}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="engine">
+      <UniqueIdentifier>{7615dc49-e548-4a08-937d-176c0678513d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Re-pair">
+      <UniqueIdentifier>{9ab27eb4-f806-47a9-8137-14ac3647b48d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Huffman">
+      <UniqueIdentifier>{70dad1bb-997b-4789-bd7e-39baa7d2a617}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <Text Include="..\egdb\huffman_decompress.txt">

@@ -14,7 +14,7 @@ BOOL APIENTRY DllMain( HMODULE hModule,
 		egdb_interface::init_bitcount();
 		egdb_interface::init_reverse();
 		egdb_interface::initbicoef();
-		egdb_interface::build_man_index_base();
+		egdb_interface::build_man_index_by_rank0_base();
 		break;
 
 	case DLL_THREAD_ATTACH:
