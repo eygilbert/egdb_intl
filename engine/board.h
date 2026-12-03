@@ -16,6 +16,7 @@ typedef int64_t SIGNED_BITBOARD;
 #define NUMSQUARES 50
 #define NUM_BITBOARD_BITS 54
 #define ROWSIZE 5
+#define NUMROWS 10
 
 #define S1 (BITBOARD)1
 #define S2 (BITBOARD)2
@@ -145,6 +146,8 @@ typedef int64_t SIGNED_BITBOARD;
 #define ALL_ROWS (ROW0 | ROW1 | ROW2 | ROW3 | ROW4 | ROW5 | ROW6 | ROW7 | ROW8 | ROW9)
 #define ALL_SQUARES ALL_ROWS
 
+#define GHOSTS (((BITBOARD)1 << 10) | ((BITBOARD)1 << 21) | ((BITBOARD)1 << 32) | ((BITBOARD)1 << 43))
+
 #define BLACK_KING_RANK_MASK ROW9
 #define WHITE_KING_RANK_MASK ROW0
 
@@ -223,6 +226,12 @@ inline int rank_to_rank0_shift(int rank)
 }
 
 
+inline BITBOARD rank_bb(int rank)
+{
+	return(ROW0 << rank_to_rank0_shift_table[rank]);
+}
+
+
 inline int bitboard_to_square0(BITBOARD bb)
 {
 	return(bitnum_to_square0(LSB64(bb)));
@@ -234,5 +243,37 @@ inline int bitboard_to_square(BITBOARD bb)
 	return(1 + bitnum_to_square0(LSB64(bb)));
 }
 
-}	// namespace egdb_interface
 
+/* 
+ * Returns the rank (row) of the highest set bit in bb.
+ * Row numbers start at 0 (squares 1 through 4).
+ */
+inline int maxrank(BITBOARD bb)
+{
+	int bitnum = MSB64(bb);
+	return(bitnum_to_square0(bitnum) / ROWSIZE);
+}
+
+
+inline int minrank(BITBOARD bb)
+{
+	int bitnum = LSB64(bb);
+	return(bitnum_to_square0(bitnum) / ROWSIZE);
+}
+
+
+/*
+ * Returns the mirror of the rank number.
+ */
+inline int rank_mirror(int rank)
+{
+	return((NUMROWS - 1) - rank);
+}
+
+
+inline int square_mirror(int sq0)
+{
+	return((NUMSQUARES - 1) - sq0);
+}
+
+}

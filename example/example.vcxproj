@@ -27,22 +27,22 @@
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v142</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v142</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>true</UseDebugLibraries>
-    <PlatformToolset>v142</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <ConfigurationType>Application</ConfigurationType>
     <UseDebugLibraries>false</UseDebugLibraries>
-    <PlatformToolset>v142</PlatformToolset>
+    <PlatformToolset>v145</PlatformToolset>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <ImportGroup Label="ExtensionSettings">
@@ -114,8 +114,8 @@
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\builddb\compression_tables.cpp" />
     <ClCompile Include="..\builddb\indexing.cpp" />
+    <ClCompile Include="..\builddb\rle_tables.cpp" />
     <ClCompile Include="..\egdb\crc.cpp" />
     <ClCompile Include="..\egdb\egdb_common.cpp" />
     <ClCompile Include="..\egdb\egdb_dtw.cpp" />
@@ -128,6 +128,8 @@
     <ClCompile Include="..\engine\bicoef.cpp" />
     <ClCompile Include="..\engine\bitcount.cpp" />
     <ClCompile Include="..\engine\board.cpp" />
+    <ClCompile Include="..\engine\instruction_set.cpp" />
+    <ClCompile Include="..\engine\pext.cpp" />
     <ClCompile Include="..\engine\reverse.cpp" />
     <ClCompile Include="..\Huffman\bitbuf.cpp" />
     <ClCompile Include="..\Huffman\huffman.cpp" />
@@ -135,8 +137,8 @@
     <ClCompile Include="main.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\builddb\compression_tables.h" />
     <ClInclude Include="..\builddb\indexing.h" />
+    <ClInclude Include="..\builddb\rle_tables.h" />
     <ClInclude Include="..\builddb\tunstall_decompress.h" />
     <ClInclude Include="..\egdb\crc.h" />
     <ClInclude Include="..\egdb\egdb_common.h" />
@@ -147,7 +149,9 @@
     <ClInclude Include="..\engine\board.h" />
     <ClInclude Include="..\engine\bool.h" />
     <ClInclude Include="..\engine\config.h" />
+    <ClInclude Include="..\engine\instruction_set.h" />
     <ClInclude Include="..\engine\lock.h" />
+    <ClInclude Include="..\engine\pext.h" />
     <ClInclude Include="..\engine\project.h" />
     <ClInclude Include="..\engine\reverse.h" />
     <ClInclude Include="..\Huffman\bitbuf.h" />

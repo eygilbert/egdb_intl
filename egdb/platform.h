@@ -8,6 +8,7 @@
 #ifdef _MSC_VER
 
 	#include <intrin.h>
+	#define NOMINMAX
 	#include <Windows.h>
 
 	#define MAXFILENAME MAX_PATH
@@ -76,16 +77,17 @@
 		return sysconf(_SC_PAGESIZE);
 	}
 
+	/* Available (free) physical memory, as on Windows. _SC_PHYS_PAGES would be the total. */
 	inline
 	int get_mem_available_mb(void)
 	{
-		return (int)(sysconf(_SC_PHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024 * 1024));
+		return (int)((long long)sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024 * 1024));
 	}
 
 	inline
 	int get_mem_available_kb(void)
 	{
-		return (int)(sysconf(_SC_PHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024));
+		return (int)((long long)sysconf(_SC_AVPHYS_PAGES) * sysconf(_SC_PAGESIZE) / (1024));
 	}
 
 	inline
@@ -105,6 +107,7 @@
 
 	#ifdef USE_WIN_API
 
+		#define NOMINMAX
 		#include <Windows.h>
 
 		namespace egdb_interface {
@@ -115,7 +118,7 @@
 			return VirtualAlloc(0, size, MEM_COMMIT, PAGE_READWRITE);
 		}
 
-		inline
+		inline 
 		void virtual_free(void *ptr)
 		{
 			VirtualFree(ptr, 0, MEM_RELEASE);
@@ -336,7 +339,7 @@
 
 	namespace egdb_interface {
 
-	inline
+	inline 
 	int bit_scan_forward(uint32_t x)
 	{
 		unsigned long bitpos;
@@ -370,7 +373,7 @@
 
 		namespace egdb_interface {
 
-		inline
+		inline 
 		int bit_scan_forward64(uint64_t x)
 		{
 			unsigned long bitpos;
@@ -381,7 +384,7 @@
 				return(0);
 		}
 
-		inline
+		inline 
 		int bit_scan_reverse64(uint64_t x)
 		{
 			unsigned long bitpos;
@@ -402,7 +405,7 @@
 
 	#endif
 
-#else
+#else 
 
 	#include <cstdint>
 
@@ -417,7 +420,7 @@
 	inline
 	int bit_scan_reverse(uint32_t x)
 	{
-		return x ? 31 - __builtin_clzll(x) : 0;
+		return x ? 31 - __builtin_clz(x) : 0;	/* __builtin_clz counts in 32 bits; clzll would count in 64 */
 	}
 
 	inline
@@ -465,8 +468,8 @@
 	#include <cstring>
 
 	namespace egdb_interface {
-
-	inline
+	
+	inline 
 	int strcasecmp(char const *a, char const *b) { return _stricmp(a, b); }
 
 	}	// namespace
@@ -484,6 +487,7 @@
 #ifdef _MSC_VER
 
 	#include <intrin.h>
+	#define NOMINMAX
 	#include <Windows.h>
 
 	inline

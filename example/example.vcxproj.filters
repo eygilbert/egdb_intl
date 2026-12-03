@@ -24,78 +24,19 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\egdb\egdb_intl.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\builddb\compression_tables.h">
-      <Filter>builddb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\builddb\indexing.h">
-      <Filter>builddb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\builddb\tunstall_decompress.h">
-      <Filter>builddb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\egdb\crc.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\egdb\egdb_common.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\bicoef.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\bitcount.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\board.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\bool.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\lock.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\project.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\reverse.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\egdb\platform.h">
-      <Filter>egdb</Filter>
-    </ClInclude>
-    <ClInclude Include="..\engine\config.h">
-      <Filter>engine</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Huffman\bitbuf.h">
-      <Filter>Huffman</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Huffman\huffman.h">
-      <Filter>Huffman</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Re-pair\repair.h">
-      <Filter>Re-pair</Filter>
-    </ClInclude>
-    <ClInclude Include="..\Packed_array\Packed_array.h">
-      <Filter>Packed_array</Filter>
-    </ClInclude>
-  </ItemGroup>
-  <ItemGroup>
-    <ClCompile Include="main.cpp">
-      <Filter>example</Filter>
-    </ClCompile>
-    <ClCompile Include="..\builddb\compression_tables.cpp">
-      <Filter>builddb</Filter>
-    </ClCompile>
     <ClCompile Include="..\builddb\indexing.cpp">
+      <Filter>builddb</Filter>
+    </ClCompile>
+    <ClCompile Include="..\builddb\rle_tables.cpp">
       <Filter>builddb</Filter>
     </ClCompile>
     <ClCompile Include="..\egdb\crc.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
     <ClCompile Include="..\egdb\egdb_common.cpp">
+      <Filter>egdb</Filter>
+    </ClCompile>
+    <ClCompile Include="..\egdb\egdb_dtw.cpp">
       <Filter>egdb</Filter>
     </ClCompile>
     <ClCompile Include="..\egdb\egdb_identify.cpp">
@@ -125,11 +66,14 @@
     <ClCompile Include="..\engine\board.cpp">
       <Filter>engine</Filter>
     </ClCompile>
-    <ClCompile Include="..\engine\reverse.cpp">
+    <ClCompile Include="..\engine\instruction_set.cpp">
       <Filter>engine</Filter>
     </ClCompile>
-    <ClCompile Include="..\egdb\egdb_dtw.cpp">
-      <Filter>egdb</Filter>
+    <ClCompile Include="..\engine\pext.cpp">
+      <Filter>engine</Filter>
+    </ClCompile>
+    <ClCompile Include="..\engine\reverse.cpp">
+      <Filter>engine</Filter>
     </ClCompile>
     <ClCompile Include="..\Huffman\bitbuf.cpp">
       <Filter>Huffman</Filter>
@@ -140,6 +84,74 @@
     <ClCompile Include="..\Re-pair\utils.cpp">
       <Filter>Re-pair</Filter>
     </ClCompile>
+    <ClCompile Include="main.cpp">
+      <Filter>example</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\builddb\indexing.h">
+      <Filter>builddb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\builddb\rle_tables.h">
+      <Filter>builddb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\builddb\tunstall_decompress.h">
+      <Filter>builddb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\egdb\crc.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\egdb\egdb_common.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\egdb\egdb_intl.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\egdb\platform.h">
+      <Filter>egdb</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\bicoef.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\bitcount.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\board.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\bool.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\config.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\instruction_set.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\lock.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\pext.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\project.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\engine\reverse.h">
+      <Filter>engine</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Huffman\bitbuf.h">
+      <Filter>Huffman</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Huffman\huffman.h">
+      <Filter>Huffman</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Packed_array\Packed_array.h">
+      <Filter>Packed_array</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Re-pair\repair.h">
+      <Filter>Re-pair</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="..\egdb\tunstall_decompress_v1.txt">

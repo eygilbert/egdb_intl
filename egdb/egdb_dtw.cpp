@@ -1,4 +1,4 @@
-#include "builddb/compression_tables.h"
+#include "builddb/rle_tables.h"
 #include "builddb/indexing.h"
 #include "builddb/tunstall_decompress.h"
 #include "egdb/crc.h"
@@ -23,6 +23,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <mutex>
 #include <utility>
 
 namespace egdb_interface {
@@ -30,7 +31,6 @@ namespace egdb_interface {
 #define CACHE_MINIBLOCK_LENGTHS 0
 const int miniblock_packed_bitlength = 17;
 
-#define INDEXSIZE 4		/* set to 4 or 8. */
 #define MAXPIECES 7
 #define MAXPIECE 5
 
@@ -64,18 +64,14 @@ const int miniblock_packed_bitlength = 17;
 			(MAXPIECE + 1) * NUMBEROFCOLORS)
 
 
-#if (INDEXSIZE == 4)
-typedef unsigned int INDEX;
-#else
-typedef int64 INDEX;
-#endif
-
 /* Having types with the same name as types in other files confuses the debugger. */
 #define DBHANDLE SLICE32_DATA_DTW
 #define DBFILE DBFILE_DTW
 #define CPRSUBDB CPRSUBDB_DTW
 #define DBP DBP_DTW
 #define CCB CCB_DTW
+
+typedef uint32_t INDEX;
 
 typedef struct {
 	char is_present;
@@ -94,7 +90,16 @@ typedef struct {
 
 // definition of a structure for compressed databases
 struct CPRSUBDB {
-	CPRSUBDB() {};
+	CPRSUBDB() {
+		num_idx_blocks = 0;
+		first_idx_block = 0;
+		first_miniblock = 0;
+		file = nullptr;		/* nullptr means the index file did not list this subslice. */
+#if !CACHE_MINIBLOCK_LENGTHS
+		miniblock_lengths_offset = 0;
+		miniblock_lengths_size = 0;
+#endif
+	}
 	~CPRSUBDB() {}
 	std::vector<Repair::Rule> repair_syms;
 	std::vector<uint16_t> repair_lengths;
@@ -155,12 +160,13 @@ struct DBHANDLE {
 	{
 		char buf[512];
 		va_list args;
-		va_start(args, fmt);
 
 		if (fmt == NULL)
 			return;
 
-		std::vsprintf(buf, fmt, args);
+		va_start(args, fmt);
+		std::vsnprintf(buf, sizeof(buf), fmt, args);
+		va_end(args);
 		log_msg_fn(buf);
 	}
 };
@@ -168,9 +174,169 @@ struct DBHANDLE {
 const int miniblock_size = 512;
 const int minis_per_block = IDX_BLOCKSIZE / miniblock_size;
 
+/* Guards the cache: the lru list, cache_bufferi[], and the cached data until a lookup has read its value. */
+static LOCK_TYPE egdb_lock;
+
 /* A table of crc values for each database file. */
 static DBCRC dbcrc[] = {
-	0
+	{"db2.cpr_dtw", 0x5a09dc1f},
+	{"db2.idx_dtw", 0x24f77c14},
+	{"db3.cpr_dtw", 0x0910ae95},
+	{"db3.idx_dtw", 0x0aa423a6},
+	{"db4.cpr_dtw", 0x3fbb13cb},
+	{"db4.idx_dtw", 0xf4e8d878},
+	{"db5.cpr_dtw", 0x0d75073b},
+	{"db5.idx_dtw", 0x2889c922},
+	{"db6-0303.cpr_dtw", 0xf9866f8e},
+	{"db6-0303.idx_dtw", 0xc09764bd},
+	{"db6-0312.cpr_dtw", 0xcb51a97e},
+	{"db6-0312.idx_dtw", 0xe17d2715},
+	{"db6-0321.cpr_dtw", 0x52525db9},
+	{"db6-0321.idx_dtw", 0xed386846},
+	{"db6-0330.cpr_dtw", 0xbd65442b},
+	{"db6-0330.idx_dtw", 0xbd4fded9},
+	{"db6-0402.cpr_dtw", 0x01b3f911},
+	{"db6-0402.idx_dtw", 0xa91d8f6f},
+	{"db6-0411.cpr_dtw", 0xe299dfd2},
+	{"db6-0411.idx_dtw", 0x3cf89c14},
+	{"db6-0420.cpr_dtw", 0x41bcf1e3},
+	{"db6-0420.idx_dtw", 0x31f3510f},
+	{"db6-0501.cpr_dtw", 0xef931d8f},
+	{"db6-0501.idx_dtw", 0xffacaa32},
+	{"db6-0510.cpr_dtw", 0x81c3d7a5},
+	{"db6-0510.idx_dtw", 0x963eea05},
+	{"db6-1212.cpr_dtw", 0x0e00b8b2},
+	{"db6-1212.idx_dtw", 0xae0d1760},
+	{"db6-1221.cpr_dtw", 0xc5b10a5d},
+	{"db6-1221.idx_dtw", 0xc02c5857},
+	{"db6-1230.cpr_dtw", 0xd9875aa6},
+	{"db6-1230.idx_dtw", 0x73a2097c},
+	{"db6-1302.cpr_dtw", 0x789aafe2},
+	{"db6-1302.idx_dtw", 0x91355448},
+	{"db6-1311.cpr_dtw", 0x34db20c0},
+	{"db6-1311.idx_dtw", 0x67c3147e},
+	{"db6-1320.cpr_dtw", 0xfa8d3cab},
+	{"db6-1320.idx_dtw", 0xab58a685},
+	{"db6-1401.cpr_dtw", 0xe964cb1a},
+	{"db6-1401.idx_dtw", 0x9bc79a69},
+	{"db6-1410.cpr_dtw", 0xb1de7817},
+	{"db6-1410.idx_dtw", 0x7768bf3b},
+	{"db6-2121.cpr_dtw", 0xe5bfb6bf},
+	{"db6-2121.idx_dtw", 0xc1283173},
+	{"db6-2130.cpr_dtw", 0xe0d55d81},
+	{"db6-2130.idx_dtw", 0x2cb15789},
+	{"db6-2202.cpr_dtw", 0xa4674a27},
+	{"db6-2202.idx_dtw", 0xcaf430f9},
+	{"db6-2211.cpr_dtw", 0xb9af29e8},
+	{"db6-2211.idx_dtw", 0x864aaa8a},
+	{"db6-2220.cpr_dtw", 0xe70f0268},
+	{"db6-2220.idx_dtw", 0xd6e59cb0},
+	{"db6-2301.cpr_dtw", 0xfcb1f599},
+	{"db6-2301.idx_dtw", 0x78dd3f9b},
+	{"db6-2310.cpr_dtw", 0x23615f85},
+	{"db6-2310.idx_dtw", 0xe12e9ee1},
+	{"db6-3030.cpr_dtw", 0x8dd25cfa},
+	{"db6-3030.idx_dtw", 0xbd75b462},
+	{"db6-3102.cpr_dtw", 0xd51cae6d},
+	{"db6-3102.idx_dtw", 0xea154e40},
+	{"db6-3111.cpr_dtw", 0x4f614900},
+	{"db6-3111.idx_dtw", 0xb8d4e2c8},
+	{"db6-3120.cpr_dtw", 0x88a219c9},
+	{"db6-3120.idx_dtw", 0x79bfac0f},
+	{"db6-3201.cpr_dtw", 0xea0d5d5f},
+	{"db6-3201.idx_dtw", 0x0a9402a8},
+	{"db6-3210.cpr_dtw", 0x35b3ee77},
+	{"db6-3210.idx_dtw", 0x53531af8},
+	{"db6-4002.cpr_dtw", 0xeb02832a},
+	{"db6-4002.idx_dtw", 0xbed460b0},
+	{"db6-4011.cpr_dtw", 0x71b949ec},
+	{"db6-4011.idx_dtw", 0x35eba8a2},
+	{"db6-4020.cpr_dtw", 0x2b67c3a9},
+	{"db6-4020.idx_dtw", 0xeecea54a},
+	{"db6-4101.cpr_dtw", 0xa7d39b9b},
+	{"db6-4101.idx_dtw", 0xe2737df2},
+	{"db6-4110.cpr_dtw", 0x7611aa72},
+	{"db6-4110.idx_dtw", 0xaec19658},
+	{"db6-5001.cpr_dtw", 0x25ac7d49},
+	{"db6-5001.idx_dtw", 0x7a6bd071},
+	{"db6-5010.cpr_dtw", 0x6291ebd4},
+	{"db6-5010.idx_dtw", 0x8d7c817b},
+	{"db7-0403.cpr_dtw", 0xa80e84c8},
+	{"db7-0403.idx_dtw", 0xc116d12d},
+	{"db7-0412.cpr_dtw", 0xaaf35d37},
+	{"db7-0412.idx_dtw", 0x88f4714a},
+	{"db7-0421.cpr_dtw", 0x698f0166},
+	{"db7-0421.idx_dtw", 0xba4cf1d4},
+	{"db7-0430.cpr_dtw", 0xd01fc859},
+	{"db7-0430.idx_dtw", 0x85c0b13c},
+	{"db7-0502.cpr_dtw", 0xa6d8e2d0},
+	{"db7-0502.idx_dtw", 0x73298e7a},
+	{"db7-0511.cpr_dtw", 0x78888b60},
+	{"db7-0511.idx_dtw", 0x61295667},
+	{"db7-0520.cpr_dtw", 0x48d048a7},
+	{"db7-0520.idx_dtw", 0x7966d82a},
+	{"db7-1303.cpr_dtw", 0x7eee40b7},
+	{"db7-1303.idx_dtw", 0x3b01c9bf},
+	{"db7-1312.cpr_dtw", 0x73015985},
+	{"db7-1312.idx_dtw", 0xf5216621},
+	{"db7-1321.cpr_dtw", 0x7b327dc1},
+	{"db7-1321.idx_dtw", 0xc3af8c2a},
+	{"db7-1330.cpr_dtw", 0x505ee804},
+	{"db7-1330.idx_dtw", 0xdd8aea44},
+	{"db7-1402.cpr_dtw", 0x4d621c5f},
+	{"db7-1402.idx_dtw", 0x9a18175a},
+	{"db7-1411.cpr_dtw", 0xeed0d8d8},
+	{"db7-1411.idx_dtw", 0xbb4d4a41},
+	{"db7-1420.cpr_dtw", 0x9cb8b09c},
+	{"db7-1420.idx_dtw", 0xce081598},
+	{"db7-2203.cpr_dtw", 0x300d3c2d},
+	{"db7-2203.idx_dtw", 0x92864c25},
+	{"db7-2212.cpr_dtw", 0xa2692ece},
+	{"db7-2212.idx_dtw", 0x0cb41d27},
+	{"db7-2221.cpr_dtw", 0xb68493ee},
+	{"db7-2221.idx_dtw", 0xa5c9c8eb},
+	{"db7-2230.cpr_dtw", 0xa2ac7297},
+	{"db7-2230.idx_dtw", 0xba628d58},
+	{"db7-2302.cpr_dtw", 0x1efd1ba6},
+	{"db7-2302.idx_dtw", 0xf023d81c},
+	{"db7-2311.cpr_dtw", 0x8a2ad605},
+	{"db7-2311.idx_dtw", 0x631eb4c5},
+	{"db7-2320.cpr_dtw", 0xa2a1c414},
+	{"db7-2320.idx_dtw", 0xf07ea9a5},
+	{"db7-3103.cpr_dtw", 0x86cef568},
+	{"db7-3103.idx_dtw", 0x86709772},
+	{"db7-3112.cpr_dtw", 0xb87feb92},
+	{"db7-3112.idx_dtw", 0x401e89e4},
+	{"db7-3121.cpr_dtw", 0xd6eab768},
+	{"db7-3121.idx_dtw", 0x9d337199},
+	{"db7-3130.cpr_dtw", 0x646500e7},
+	{"db7-3130.idx_dtw", 0x1095fd38},
+	{"db7-3202.cpr_dtw", 0xdd62ce61},
+	{"db7-3202.idx_dtw", 0x926f2f67},
+	{"db7-3211.cpr_dtw", 0x2fd3c478},
+	{"db7-3211.idx_dtw", 0x1c0e8ebc},
+	{"db7-3220.cpr_dtw", 0xbe8305c4},
+	{"db7-3220.idx_dtw", 0xe1266236},
+	{"db7-4003.cpr_dtw", 0x3ca0a686},
+	{"db7-4003.idx_dtw", 0x90f62a58},
+	{"db7-4012.cpr_dtw", 0x725c0d5b},
+	{"db7-4012.idx_dtw", 0xd73ad561},
+	{"db7-4021.cpr_dtw", 0x61282a04},
+	{"db7-4021.idx_dtw", 0x76ce936d},
+	{"db7-4030.cpr_dtw", 0x857784cc},
+	{"db7-4030.idx_dtw", 0x8b0c3395},
+	{"db7-4102.cpr_dtw", 0x1cdb381e},
+	{"db7-4102.idx_dtw", 0xdd57a803},
+	{"db7-4111.cpr_dtw", 0x56a64d44},
+	{"db7-4111.idx_dtw", 0x05c3fd3b},
+	{"db7-4120.cpr_dtw", 0xd053cfa7},
+	{"db7-4120.idx_dtw", 0x510db257},
+	{"db7-5002.cpr_dtw", 0x6ba684b0},
+	{"db7-5002.idx_dtw", 0xe6e1ba46},
+	{"db7-5011.cpr_dtw", 0x6284ac01},
+	{"db7-5011.idx_dtw", 0x380604d0},
+	{"db7-5020.cpr_dtw", 0xbc0212e0},
+	{"db7-5020.idx_dtw", 0xd9e36fad},
 };
 
 
@@ -197,24 +363,24 @@ static EGDB_STATS *get_db_stats(EGDB_DRIVER *handle)
 }
 
 
-static void read_blocknum_from_file(DBHANDLE *hdat, CCB *ccb)
+/* Read a cache block from its db file. Return non-zero on error. */
+static int read_blocknum_from_file(DBHANDLE *hdat, CCB *ccb)
 {
-	DWORD_T bytes_read;
-	BOOL_T stat;
-
-	/* Seek the start position. */
-	if (set_file_pointer(ccb->subdb->file->fp, (int64_t)ccb->blocknum * CACHE_BLOCKSIZE) == -1) {
-		(*hdat->log_msg_fn)("seek failed\n");
-		return;
+	/* Seek the start position. set_file_pointer() returns non-zero on error (1 with the Win32 API, -1 with stdio). */
+	if (set_file_pointer(ccb->subdb->file->fp, (int64_t)ccb->blocknum * CACHE_BLOCKSIZE)) {
+		hdat->log_msg("seek failed, %s block %d\n", ccb->subdb->file->name, ccb->blocknum);
+		return(1);
 	}
-	stat = read_from_file(ccb->subdb->file->fp, ccb->data, CACHE_BLOCKSIZE, &bytes_read);
-	if (!stat)
-		(*hdat->log_msg_fn)("Error reading file\n");
+	if (!read_file(ccb->subdb->file->fp, ccb->data, CACHE_BLOCKSIZE, CACHE_BLOCKSIZE)) {
+		hdat->log_msg("Error reading %s block %d\n", ccb->subdb->file->name, ccb->blocknum);
+		return(1);
+	}
+	return(0);
 }
 
 
 /*
- * Return the maximum number of cacheblocks that could be used if
+ * Return the maximum number of cacheblocks that could be used if 
  * we had unlimited ram.
  */
 static int needed_cache_buffers(DBHANDLE *hdat)
@@ -257,6 +423,7 @@ uint32_t get_miniblock_length(CPRSUBDB *subdb, int index)
 }
 #endif
 
+/* Return the value at target_index in a miniblock, or -1 if the data is corrupt. */
 int decode(uint32_t target_index, uint8_t *datap, CPRSUBDB *subdb)
 {
 	int i, symidx;
@@ -283,14 +450,20 @@ int decode(uint32_t target_index, uint8_t *datap, CPRSUBDB *subdb)
 		}
 
 		/* Find the bit length of the next code. */
-		for (i = 0; codebuf.word32[1] < subdb->lengthtable[i].huffcode; ++i)
+		for (i = 0; i < (int)subdb->lengthtable.size() && codebuf.word32[1] < subdb->lengthtable[i].huffcode; ++i)
 			;
+		if (i == (int)subdb->lengthtable.size())
+			return(-1);		/* No code matches: corrupt data. */
 
 		/* Get the re-pair symbol. */
 		symidx = (codebuf.word32[1] - subdb->lengthtable[i].huffcode) >> (32 - subdb->lengthtable[i].codelength);
 		symidx += subdb->lengthtable[i].codetable_index;
+		if (symidx < 0 || symidx >= (int)subdb->huffcodes.size())
+			return(-1);
 
 		repair_sym = subdb->huffcodes[symidx].value;
+		if (repair_sym >= subdb->repair_lengths.size())
+			return(-1);
 		if (index + subdb->repair_lengths[repair_sym] > target_index)
 			break;			/* Found the repair symbol containing the target value. */
 
@@ -319,7 +492,7 @@ int decode(uint32_t target_index, uint8_t *datap, CPRSUBDB *subdb)
  * The depth returned is the real depth divided by 2. To convert to the actual depth,
  * multiply by 2, and add 1 if the position is a win.
  * If the value is not already in a cache buffer, the action depends on
- * the argument cl.  If cl is true, DB_NOT_IN_CACHE is returned,
+ * the argument cl.  If cl is true, DB_NOT_IN_CACHE is returned, 
  * otherwise the disk block is read and cached and the value is obtained.
  */
 static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int cl)
@@ -329,13 +502,13 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 	int64_t index64;
 	int bm, bk, wm, wk;
 	int subslicenum;
-	int idx_blocknum;
+	int idx_blocknum;	
 	int blocknum;
 	INDEX *indices;
 	EGDB_POSITION revpos;
 	DBP *dbp;
 	CPRSUBDB *dbpointer;
-	Timer timer;
+	Timer_hires timer;
 	double tdiff;
 	const bool benchmarks = false;
 
@@ -371,9 +544,8 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 		reverse((BOARD *)&revpos, (BOARD *)p);
 		p = &revpos;
 		color = OTHER_COLOR(color);
-		using std::swap;
-		swap(bm, wm);
-		swap(bk, wk);
+		std::swap(bm, wm);
+		std::swap(bk, wk);
 	}
 
 	/* get pointer to db. */
@@ -391,6 +563,12 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 	index = (uint32_t)(index64 - (int64_t)subslicenum * (int64_t)DTW_SUBSLICE_INDICES);
 
 	dbpointer += subslicenum;
+
+	/* A subslice that the index file did not list has no data. */
+	if (dbpointer->file == nullptr) {
+		++hdat->lookup_stats.db_not_present_requests;
+		return(EGDB_SUBDB_UNAVAILABLE);
+	}
 	if (benchmarks) {
 		tdiff = timer.elapsed_usec();
 		hdat->log_msg("timer: indexing %.2f usec\n", tdiff);
@@ -406,7 +584,7 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 	CCB *ccbp;
 	uint32_t first_miniblock;
 
-	/* We know the index and the database, so look in
+	/* We know the index and the database, so look in 
 	 * the indices array to find the right index block.
 	 */
 	indices = &dbpointer->indices[0];
@@ -418,6 +596,12 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 		tdiff = timer.elapsed_usec();
 		hdat->log_msg("timer: find_block %.2f usec\n", tdiff);
 	}
+
+	/* Hold the lock until the value has been decoded. Another thread could evict the cache block, and
+	 * the miniblock lengths are read from the index file, which all lookups share. The early returns
+	 * release it.
+	 */
+	std::unique_lock<LOCK_TYPE> guard(egdb_lock);
 
 	/* Is this block already cached? */
 	ccbi = dbpointer->file->cache_bufferi[blocknum];
@@ -437,6 +621,8 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 
 		/* If necessary load this block from disk, update lru list. */
 		ccbp = load_blocknum<CCB>(hdat, dbpointer, blocknum);
+		if (!ccbp)
+			return(EGDB_SUBDB_UNAVAILABLE);	/* read error, already logged */
 	}
 
 	if (benchmarks)
@@ -459,6 +645,10 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 
 			base_index += length;
 		}
+		if (tablei >= dbpointer->miniblock_lengths_size) {
+			hdat->log_msg("DTW index %u is past the end of its subdb, file %s\n", index, dbpointer->file->name);
+			return(EGDB_SUBDB_UNAVAILABLE);
+		}
 #else
 		for ( ; tablei < dbpointer->miniblock_lengths.size(); ++tablei) {
 			if (base_index + dbpointer->miniblock_lengths[tablei] > index)
@@ -472,6 +662,11 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 	int retval;
 	datap = ccbp->data + ((tablei + dbpointer->first_miniblock) % minis_per_block) * miniblock_size;
 	retval = decode(index - base_index, datap, dbpointer);
+	guard.unlock();
+	if (retval < 0) {
+		hdat->log_msg("DTW decode error, file %s\n", dbpointer->file->name);
+		return(EGDB_SUBDB_UNAVAILABLE);
+	}
 	if (benchmarks) {
 		tdiff = timer.elapsed_usec();
 		hdat->log_msg("timer: decode %.2f usec\n", tdiff);
@@ -481,21 +676,9 @@ static int dblookup(EGDB_DRIVER *handle, EGDB_POSITION const *p, int color, int 
 }
 
 
-static DBFILE *find_file_in_table(DBHANDLE *hdat, char *name)
-{
-	size_t i;
-
-	for (i = 0; i < hdat->dbfiles.size(); ++i)
-		if (strcmp(hdat->dbfiles[i].name, name) == 0)
-			return(&hdat->dbfiles[i]);
-
-	return(0);
-}
-
-
 /*
  * Open the endgame db driver for the slice32 database.
- *
+ * 
  * pieces is the maximum number of pieces to do lookups for.
  * cache_mb is the amount of ram to use for the driver, in bytes * 1E6.
  * filepath is the path to the database files.
@@ -519,6 +702,11 @@ static int initdblookup(DBHANDLE *hdat, int pieces, int cache_mb, const char *fi
 	t0 = get_tick_count();
 
 	/* Save off some global data. */
+	/* File names are built in MAXFILENAME buffers as this path plus a name of up to 20 characters. */
+	if (std::strlen(filepath) + 32 >= MAXFILENAME) {
+		(*msg_fn)("The database path is too long\n");
+		return(1);
+	}
 	strcpy(hdat->db_filepath, filepath);
 
 	/* Add trailing backslash if needed. */
@@ -539,11 +727,8 @@ static int initdblookup(DBHANDLE *hdat, int pieces, int cache_mb, const char *fi
 	/* initialize binomial coefficients. */
 	initbicoef();
 
-	/* initialize runlength and lookup array. */
-	init_compression_tables();
-
 	/* initialize man index base table. */
-	build_man_index_base();
+	build_man_index_by_rank0_base();
 
 	/* Allocate the cprsubdatabase array. */
 	hdat->cprsubdatabase = (DBP *)calloc(DBSIZE, sizeof(DBP));
@@ -565,8 +750,6 @@ static int initdblookup(DBHANDLE *hdat, int pieces, int cache_mb, const char *fi
 				break;
 
 			stat = parseindexfile(hdat, &hdat->dbfiles[i], &allocated_bytes);
-
-			/* Check for errors from parseindexfile. */
 			if (stat)
 				return(1);
 		}
@@ -645,7 +828,7 @@ static int initdblookup(DBHANDLE *hdat, int pieces, int cache_mb, const char *fi
 			(*hdat->log_msg_fn)(msg);
 		}
 		else {
-			hdat->cacheblocks = (int)(((int64_t)cache_mb * (int64_t)ONE_MB - (int64_t)allocated_bytes) /
+			hdat->cacheblocks = (int)(((int64_t)cache_mb * (int64_t)ONE_MB - (int64_t)allocated_bytes) / 
 					(int64_t)(CACHE_BLOCKSIZE + sizeof(CCB)));
 			hdat->cacheblocks = (std::min)(hdat->cacheblocks, i);
 		}
@@ -710,7 +893,7 @@ static int initdblookup(DBHANDLE *hdat, int pieces, int cache_mb, const char *fi
  * Parse an index file and write all information in cprsubdatabase[].
  * A nonzero return value means some kind of error occurred.
  *
- * Index file layout (subdb header [subdb header, ...])
+ * Index file layout (subdb header [subdb header, ...])		
  *
  * subdb header: (uint8 npieces, uint8 nbm, uint8 nbk, uint8 nwm, uint8 nwk, uint8 color, uint16 subslicenum)
  * number of repair symbols (uint16_t)
@@ -744,7 +927,7 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 	cprfp = open_file(name);
 	if (!cprfp) {
 
-		/* We can't find the compressed data file.  Its ok as long as
+		/* We can't find the compressed data file.  Its ok as long as 
 		 * this is for more pieces than SAME_PIECES_ONE_FILE pieces.
 		 */
 		if (f->pieces > SAME_PIECES_ONE_FILE) {
@@ -788,7 +971,7 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 	total_minis = 0;
 	while (1) {
 
-		/* Read the subslice info:
+		/* Read the subslice info: 
 		 * (uint8 npieces, uint8 nbm, uint8 nbk, uint8 nwm, uint8 nwk, uint8 color, uint16 subslicenum)
 		 */
 		if (std::fread(&subslice, sizeof(subslice), 1, fp) != 1)
@@ -810,7 +993,7 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 		nwm = subslice[3];
 		nwk = subslice[4];
 		color = subslice[5];
-		if (subslice[0] != nbm + nbk + nwm + nwk) {
+		if (subslice[0] != nbm + nbk + nwm + nwk || color > EGDB_WHITE || !material_in_range(nbm, nbk, nwm, nwk, MAXPIECE)) {
 			std::sprintf(msg, "Index file %s header inconsistent\n", name);
 			(*hdat->log_msg_fn)(msg);
 			return(1);
@@ -830,6 +1013,11 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 				(*hdat->log_msg_fn)("Cannot allocate subslice subdb\n");
 				return(1);
 			}
+		}
+		if (subslice_num >= dbp->num_subslices) {
+			std::sprintf(msg, "Bad subslice number %d in %s\n", subslice_num, name);
+			(*hdat->log_msg_fn)(msg);
+			return(1);
 		}
 		dbpointer = dbp->subdb + subslice_num;
 		dbpointer->file = f;
@@ -912,7 +1100,7 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 			return(1);
 		}
 		dbpointer->indices.reserve(dbpointer->num_idx_blocks);
-		*allocated_bytes += dbpointer->num_idx_blocks + sizeof(dbpointer->indices[0]);
+		*allocated_bytes += dbpointer->num_idx_blocks * sizeof(dbpointer->indices[0]);
 
 		/* Read the number of miniblocks. */
 		uint32_t nminis;
@@ -953,6 +1141,12 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 			}
 			assert(count == dbpointer->indices.size());
 		}
+		if (dbpointer->num_idx_blocks != (int)dbpointer->indices.size() || dbpointer->first_idx_block < 0 ||
+					dbpointer->first_idx_block + dbpointer->num_idx_blocks > f->num_cacheblocks) {
+			std::sprintf(msg, "Index blocks do not match the data file in %s\n", name);
+			(*hdat->log_msg_fn)(msg);
+			return(1);
+		}
 		if (verbose)
 			hdat->log_msg("db%d-%d%d%d%d-%d%c:\n"
 					"\tfirst idx block %d\n"
@@ -960,7 +1154,7 @@ static int parseindexfile(DBHANDLE *hdat, DBFILE *f, int64_t *allocated_bytes)
 					"\tnum idx blocks %d\n"
 					"\tnum miniblocks %zd\n",
 			subslice[0], nbm, nbk, nwm, nwk, subslice_num, color == EGDB_BLACK ? 'b' : 'w',
-				dbpointer->first_idx_block, dbpointer->first_miniblock,
+				dbpointer->first_idx_block, dbpointer->first_miniblock, 
 				dbpointer->num_idx_blocks, dbpointer->miniblock_lengths.size());
 #if !CACHE_MINIBLOCK_LENGTHS
 		dbpointer->miniblock_lengths.clear();
@@ -1065,17 +1259,19 @@ static int egdb_close_dtw(EGDB_DRIVER *handle)
 			hdat->dbfiles[i].cache_bufferi = 0;
 		}
 
-		if (hdat->dbfiles[i].fp) {
+		if (hdat->dbfiles[i].fp)
 			close_file(hdat->dbfiles[i].fp);
 #if !CACHE_MINIBLOCK_LENGTHS
+		/* The index file is opened first, so it can be open when the data file is not. */
+		if (hdat->dbfiles[i].fp_idx)
 			std::fclose(hdat->dbfiles[i].fp_idx);
 #endif
-		}
 	}
 	hdat->dbfiles.clear();
 	hdat->dbfiles.shrink_to_fit();
 
-	for (i = 0; i < DBSIZE; ++i) {
+	/* cprsubdatabase is NULL if the open failed before allocating it. */
+	for (i = 0; hdat->cprsubdatabase && i < DBSIZE; ++i) {
 		p = hdat->cprsubdatabase + i;
 		if (p->subdb != NULL)
 			delete_subslices(p);
@@ -1171,12 +1367,13 @@ static int get_pieces(EGDB_DRIVER const *handle, int *max_pieces, int *max_piece
 {
 	size_t i;
 	DBFILE *f;
-	DBHANDLE *hdat = (DBHANDLE *)handle->internal_data;
+	DBHANDLE *hdat;
 
 	*max_pieces = 0;
 	*max_pieces_1side = 0;
 	if (!handle)
 		return(0);
+	hdat = (DBHANDLE *)handle->internal_data;
 
 	for (i = 0; i < hdat->dbfiles.size(); ++i) {
 		f = &hdat->dbfiles[i];
@@ -1229,7 +1426,7 @@ EGDB_DRIVER *egdb_open_dtw(int pieces, int cache_mb, char const *directory, void
 	((DBHANDLE *)(handle->internal_data))->db_type = db_type;
 	status = initdblookup((DBHANDLE *)handle->internal_data, pieces, cache_mb, directory, msg_fn);
 	if (status) {
-		egdb_close(handle);
+		detail::egdb_close_dtw(handle);	/* Not egdb_close(), handle->close is not set yet. */
 		return(0);
 	}
 
@@ -1263,6 +1460,12 @@ void delete_subslices(DBP *dbp)
 	}
 	delete[] dbp->subdb;
 	dbp->subdb = nullptr;
+}
+
+/* Used to test mutual exclusion locking. */
+LOCK_TYPE *get_dtw_lock(void)
+{
+	return(&egdb_lock);
 }
 
 
