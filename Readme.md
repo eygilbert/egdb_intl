@@ -49,7 +49,7 @@ Converts a draughts position given in bitboard format to FEN character string fo
 Converts a draughts position given in FEN character string format to bitboard format.
 ## License
 
-    Original work Copyright (C) 2007-2020 Ed Gilbert
+    Original work Copyright (C) 2007-2026 Ed Gilbert
 
 Distributed under the Boost Software License, Version 1.0.
 (See accompanying file [LICENSE_1_0.txt](LICENSE_1_0.txt) or copy at

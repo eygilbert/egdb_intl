@@ -1,6 +1,7 @@
 #pragma once
 #include "egdb/egdb_intl.h"
 #include "egdb/platform.h"
+#include <cstdlib>
 #include <ctime>
 
 namespace egdb_interface {
@@ -41,7 +42,6 @@ namespace egdb_interface {
 
 #define LOWORD32(x) (uint32_t)((x) & 0xffffffff)
 
-typedef uint32_t INDEX;
 
 /* The driver handle type */
 struct EGDB_DRIVER {
@@ -70,6 +70,28 @@ inline double tdiff_secs(clock_t end, clock_t start)
 }
 
 
+/*
+ * Grow an array with realloc. Return true on failure; the array is then unchanged, and the caller's
+ * error path (close) still frees it. p = realloc(p, ...) would lose the old block on failure.
+ */
+template <class T> bool grow_array(T *&p, size_t count)
+{
+	T *q = (T *)std::realloc(p, count * sizeof(T));
+
+	if (q == NULL)
+		return(true);
+	p = q;
+	return(false);
+}
+
+
+/* Return true if a material signature read from an index file can be used as a DBOFFSET index. */
+inline bool material_in_range(int bm, int bk, int wm, int wk, int maxpiece)
+{
+	return(bm >= 0 && bk >= 0 && wm >= 0 && wk >= 0 && bm + bk <= maxpiece && wm + wk <= maxpiece);
+}
+
+
 inline int needs_reversal(int nbm, int nbk, int nwm, int nwk, int color)
 {
 	if (nwm + nwk > nbm + nbk)
@@ -92,7 +114,8 @@ inline int needs_reversal(int nbm, int nbk, int nwm, int nwk, int color)
  * begin is the index into block_starts[] of the first block to search.
  * end is index into block_starts[] of one past the last block to search.
  */
-inline int find_block(int begin, int end, uint32_t block_starts[], uint32_t target)
+template <class T_index>
+inline int find_block(int begin, int end, T_index block_starts[], T_index target)
 {
 	int mid;
 
@@ -112,8 +135,10 @@ inline int find_block(int begin, int end, uint32_t block_starts[], uint32_t targ
  * Get the least recently used cache
  * block and load it into that.
  * Update the LRU list to make this block the most recently used.
+ * Return NULL if the block cannot be read; the error has been logged.
  */
-template <class CCB_T, class DBHANDLE_T, class CPRSUBDB_T> CCB_T *load_blocknum(DBHANDLE_T *hdat, CPRSUBDB_T *subdb, int blocknum)
+template <class CCB_T, class DBHANDLE_T, class CPRSUBDB_T> 
+CCB_T *load_blocknum(DBHANDLE_T *hdat, CPRSUBDB_T *subdb, int blocknum)
 {
 	int old_blocknum;
 	CCB_T *ccbp;
@@ -137,7 +162,13 @@ template <class CCB_T, class DBHANDLE_T, class CPRSUBDB_T> CCB_T *load_blocknum(
 	ccbp->blocknum = blocknum;
 
 	/* Read this block from disk into ccbs_top's ccb. */
-	read_blocknum_from_file(hdat, hdat->ccbs + hdat->ccbs_top);
+	if (read_blocknum_from_file(hdat, ccbp)) {
+
+		/* Leave the block uncached, so a later lookup tries the read again instead of using stale data. */
+		subdb->file->cache_bufferi[blocknum] = UNDEFINED_BLOCK_ID;
+		ccbp->blocknum = UNDEFINED_BLOCK_ID;
+		return(NULL);
+	}
 
 	assign_subindices(hdat, subdb, ccbp);
 
@@ -151,7 +182,8 @@ template <class CCB_T, class DBHANDLE_T, class CPRSUBDB_T> CCB_T *load_blocknum(
  * This cache block was just accessed.
  * Update the lru to make this the most recently used.
  */
-template <class CCB_T, class DBHANDLE_T> CCB_T *update_lru(DBHANDLE_T *hdat, int ccbi)
+template <class CCB_T, class DBHANDLE_T> 
+CCB_T *update_lru(DBHANDLE_T *hdat, int ccbi)
 {
 	int next, prev;
 	CCB_T *ccbp;

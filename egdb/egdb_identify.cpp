@@ -65,6 +65,10 @@ int egdb_identify(char const *directory, EGDB_TYPE *egdb_type, int *max_pieces)
 	char name[MAXFILENAME];
 
 	len = (int)std::strlen(directory);
+
+	/* name is the directory plus a file name of up to 20 characters. */
+	if (len + 32 >= MAXFILENAME)
+		return(1);
 	if (len && (directory[len - 1] != '/'))
 		sep = "/";
 	else

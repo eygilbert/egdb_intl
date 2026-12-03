@@ -3,6 +3,7 @@
 #include "engine/board.h"
 #include "engine/move_api.h"
 #include <algorithm>
+#include <cassert>
 
 namespace egdb_interface {
 
@@ -49,12 +50,12 @@ int dtw_search::search(BOARD *board, int color, int depth, int maxdepth, int exp
 	/* look up all successors. */
 	bestmove = 0;
 	if (expected_wld_val == EGDB_WIN)
-		bestvalue = 511;
+		bestvalue = dtw_infinity;
 	else
 		bestvalue = 0;
 	for (i = 0; i < movecount; ++i) {
 		successor_wld_val = wld.lookup_with_search(movelist.board + i, OTHER_COLOR(color), false);
-		if (timeout && (clock() - start_time) >= timeout)
+		if (timeout && elapsed_msec() >= timeout)
 			return(dtw_aborted);
 		if (successor_wld_val == EGDB_UNKNOWN)
 			return(dtw_unknown);
@@ -106,7 +107,7 @@ int dtw_search::lookup_with_search(BOARD *board, int color, std::vector<move_dis
 	dists.clear();
 	nodes = 0;
 	maxdepth_reached = 0;
-	start_time = clock();
+	start_time = std::chrono::steady_clock::now();
 	elapsed = 0;
 	if (timeout)
 		wld.set_search_timeout(timeout);
@@ -116,7 +117,7 @@ int dtw_search::lookup_with_search(BOARD *board, int color, std::vector<move_dis
 	case EGDB_DRAW:
 		return(dtw_draw);
 	case EGDB_UNKNOWN:
-		elapsed = clock() - start_time;
+		elapsed = elapsed_msec();
 		return(dtw_unknown);
 	}
 
@@ -137,7 +138,7 @@ int dtw_search::lookup_with_search(BOARD *board, int color, std::vector<move_dis
 
 		successor_wld_val = wld.lookup_with_search(movelist.board + i, OTHER_COLOR(color), false);
 		if (successor_wld_val == EGDB_UNKNOWN) {
-			elapsed = clock() - start_time;
+			elapsed = elapsed_msec();
 			return(dtw_unknown);
 		}
 		if (wld_val == EGDB_WIN)
@@ -146,17 +147,17 @@ int dtw_search::lookup_with_search(BOARD *board, int color, std::vector<move_dis
 		if (wld_val == EGDB_LOSS) {
 			assert(successor_wld_val == EGDB_WIN);
 		}
-		if (timeout && (clock() - start_time) >= timeout) {
-			elapsed = clock() - start_time;
+		if (timeout && elapsed_msec() >= timeout) {
+			elapsed = elapsed_msec();
 			return(dtw_unknown);
 		}
-		dtw_val = search(movelist.board + i, OTHER_COLOR(color), 0, Maxdepth, wld_opposite(wld_val), 0, 511);
+		dtw_val = search(movelist.board + i, OTHER_COLOR(color), 0, Maxdepth, wld_opposite(wld_val), 0, dtw_infinity);
 		if (dtw_val == dtw_aborted) {
-			elapsed = clock() - start_time;
+			elapsed = elapsed_msec();
 			return(dtw_unknown);
 		}
 		if (dtw_val == dtw_unknown) {
-			elapsed = clock() - start_time;
+			elapsed = elapsed_msec();
 			return(dtw_unknown);
 		}
 		if (dtw_val == dtw_draw)
@@ -170,7 +171,7 @@ int dtw_search::lookup_with_search(BOARD *board, int color, std::vector<move_dis
 	else
 		std::sort(dists.begin(), dists.end(), [](const move_distance &l, const move_distance &r) {return(l.distance > r.distance);});
 
-	elapsed = clock() - start_time;
+	elapsed = elapsed_msec();
 	return(dists[0].distance);
 }
 
